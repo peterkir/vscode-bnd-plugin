@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.2 (Unreleased)
+
+### Fixed
+- Launching a `.bndrun` or `bnd.bnd` file with `-runee` (including `-runee` inherited via `-include`) used the language server's own JVM instead of a matching configured Java runtime on macOS and Linux, because bnd's `ProjectLauncher.getJavaExecutable("java")` returns `<java.home>/bin/java` as the default. The client now treats a `javaExecutable` matching the language server's JVM as the default and resolves `-runee` against `java.configuration.runtimes` (then `bnd.cli.javaExecutable`, `JAVA_HOME`, and `PATH`). A server started with a bare `java` command (`bnd.server.javaExecutable: "java"` or the `PATH` fallback) is identified through the `java.home` the JVM reports, so this also works for it.
+
 ## 0.33.1 (Unreleased)
 
 ### Fixed

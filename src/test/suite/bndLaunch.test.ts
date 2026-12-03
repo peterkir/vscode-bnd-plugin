@@ -1,4 +1,5 @@
 import * as assert from 'assert';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import {
     BndDebugConfigurationProvider,
@@ -12,6 +13,9 @@ import {
     launchPrepareCommand,
     parsePreparedLaunch,
     prepareLaunchWithBuildConfirmation,
+    resolveJavaCommandExecutable,
+    resolveLaunchJavaExecutable,
+    sameExecutablePath,
     splitArguments,
     toJavaDebugConfiguration,
     withDisabledXmlEntityLimits,
@@ -87,6 +91,53 @@ suite('bnd launch', () => {
         assert.strictEqual(toJavaDebugConfiguration({ ...prepared, javaExecutable: '/server/java' }, base, '/runee/java').javaExec, '/server/java');
         assert.strictEqual(toJavaDebugConfiguration(prepared, { ...base, javaExec: '/user/java' }, '/runee/java').javaExec, '/user/java');
         assert.strictEqual(toJavaDebugConfiguration(prepared, base).javaExec, undefined);
+    });
+
+    test('resolves -runee runtime when server returns its own JVM as default javaExecutable', async () => {
+        const serverJava = '/jdk-21/bin/java';
+        const expected25 = path.join('/jdk-25', 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
+        const warnings: string[] = [];
+        const find25 = async (runee: string) => runee === 'JavaSE-25' ? { home: '/jdk-25', major: 25 } : undefined;
+
+        assert.strictEqual(
+            await resolveLaunchJavaExecutable({ javaExecutable: serverJava, runee: 'JavaSE-25' }, {}, serverJava, find25, w => warnings.push(w)),
+            expected25,
+        );
+        assert.strictEqual(
+            await resolveLaunchJavaExecutable({ javaExecutable: '/explicit/bin/java', runee: 'JavaSE-25' }, {}, serverJava, find25, w => warnings.push(w)),
+            '/explicit/bin/java',
+        );
+        assert.strictEqual(
+            await resolveLaunchJavaExecutable({ javaExecutable: serverJava, runee: 'JavaSE-25' }, { javaExec: '/user/bin/java' }, serverJava, find25, w => warnings.push(w)),
+            '/user/bin/java',
+        );
+        assert.strictEqual(
+            await resolveLaunchJavaExecutable({ javaExecutable: serverJava, runee: 'JavaSE-99' }, {}, serverJava, find25, w => warnings.push(w)),
+            serverJava,
+        );
+        assert.strictEqual(warnings.length, 1);
+        assert.match(warnings[0], /JavaSE-99/);
+        assert.ok(sameExecutablePath('/jdk-21/bin/java', '/jdk-21/bin/../bin/java'));
+        assert.ok(!sameExecutablePath('/jdk-21/bin/java', '/jdk-25/bin/java'));
+    });
+
+    test('resolves a PATH-selected server JVM through its java.home before comparing', async () => {
+        const settings = '    java.class.version = 65.0\n    java.home = /jdk-21\n    java.vendor = Eclipse Adoptium\n';
+        const bin = (home: string) => path.join(home, 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
+        const serverJava = resolveJavaCommandExecutable('java', () => settings);
+        assert.strictEqual(serverJava, bin('/jdk-21'));
+        assert.strictEqual(resolveJavaCommandExecutable('java', () => undefined), 'java');
+        assert.strictEqual(resolveJavaCommandExecutable('java', () => 'no settings'), 'java');
+        assert.strictEqual(
+            await resolveLaunchJavaExecutable({ javaExecutable: bin('/jdk-21'), runee: 'JavaSE-25' }, {}, serverJava,
+                async () => ({ home: '/jdk-25', major: 25 })),
+            bin('/jdk-25'),
+        );
+    });
+
+    test('reads java.home of the java command on PATH', () => {
+        const resolved = resolveJavaCommandExecutable('java');
+        assert.ok(path.isAbsolute(resolved), resolved);
     });
 
     test('parses server responses and reports launch errors', () => {
