@@ -86,7 +86,7 @@ An OSGi test configuration looks like this:
 
 ## Good to know
 
-- The Java runtime defaults to the bnd `java` property, then a runtime that matches `-runee`.
+- The Java runtime defaults to the bnd `java` property, then a runtime that matches `-runee` (including `-runee` from `-include`d files, independent of the JVM running the language server).
 - `-runjdb` is ignored because the Java debugger owns the JDWP connection.
 - When a debug session ends the extension deletes the temporary launcher files.
 - A **Run** without debugging in the integrated terminal starts the JVM as a task in its own terminal, named after the launch, without the Debugger for Java. Different `.bndrun` files, also of the same project, run side by side in separate terminals. Launching the same file again stops its previous run first. The launcher files are deleted when the JVM ends. With `externalTerminal`, the launcher files stay until the same target is launched again or the language server shuts down.

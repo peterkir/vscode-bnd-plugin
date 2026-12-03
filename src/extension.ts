@@ -52,6 +52,7 @@ let autoBuild: AutoBuildController | undefined;
 let autoBuildSupportedContext: boolean | undefined;
 let fileWatchers: vscode.FileSystemWatcher[] = [];
 let javaServerStop: (() => void) | undefined;
+let activeServerJavaExecutable: string | undefined;
 let configRestartTimer: NodeJS.Timeout | undefined;
 export let outputChannel: vscode.LogOutputChannel;
 let effectiveProvider: EffectivePropertiesProvider | undefined;
@@ -316,6 +317,7 @@ export function activate(context: vscode.ExtensionContext): BndExtensionApi {
             if (!client) throw new Error(serverUnavailableMessage());
             return executeServerCommand(client, command, args, token);
         },
+        javaExecutable: () => activeServerJavaExecutable,
     }, outputChannel);
     registerSelectionEvaluation(context, {
         supports: supportsServerCommand,
@@ -825,6 +827,7 @@ export function buildServerJvmArgs(userArgs: readonly string[]): string[] {
 }
 
 async function startLanguageClient(context: vscode.ExtensionContext): Promise<void> {
+    activeServerJavaExecutable = undefined;
     const config = vscode.workspace.getConfiguration('bnd');
     if (!config.get<boolean>('server.enabled', true)) {
         outputChannel.appendLine('bnd Language Server is disabled by bnd.server.enabled.');
@@ -905,6 +908,7 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<vo
                 );
 
                 const jvmArgs = buildServerJvmArgs(config.get<string[]>('server.jvmArgs', []));
+                activeServerJavaExecutable = javaInfo.executablePath;
                 serverOptions = () => Promise.resolve(spawnJavaServer(javaInfo.executablePath, [...jvmArgs, '-jar', jarPath]));
             }
         }
@@ -997,6 +1001,7 @@ async function stopLanguageClient(): Promise<void> {
     await clientReady?.then(undefined, () => undefined);
     client = undefined;
     clientReady = undefined;
+    activeServerJavaExecutable = undefined;
     autoBuild?.stop();
     try {
         await active.stop();

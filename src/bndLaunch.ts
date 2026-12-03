@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { bndJavaExecutable, findJavaRuntimeHomeForRunee } from './bndCliCommands';
@@ -44,6 +45,7 @@ export interface PreparedLaunch {
 export interface LaunchServer {
     supports(command: string): Promise<boolean>;
     execute(command: string, args: unknown[], token?: vscode.CancellationToken): Promise<unknown>;
+    javaExecutable?: () => string | undefined;
 }
 
 const isStringArray = (value: unknown): value is string[] =>
@@ -181,6 +183,49 @@ function javaExecutableFromHome(home: string): string {
     return path.join(home, 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
 }
 
+function canonicalExecutablePath(value: string): string {
+    const trimmed = value.trim();
+    const resolved = path.isAbsolute(trimmed) ? path.normalize(trimmed) : trimmed;
+    try {
+        return fs.realpathSync.native ? fs.realpathSync.native(resolved) : fs.realpathSync(resolved);
+    } catch {
+        return resolved;
+    }
+}
+
+export function sameExecutablePath(a: string, b: string): boolean {
+    const left = canonicalExecutablePath(a);
+    const right = canonicalExecutablePath(b);
+    return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
+}
+
+/**
+ * Resolves the Java executable for a prepared launch.
+ *
+ * Explicit `launch.json` `javaExec` always wins, followed by an explicit bnd `java` property.
+ * On macOS/Linux, bnd's `ProjectLauncher.getJavaExecutable("java")` returns the language server's
+ * own `<java.home>/bin/java` when no `java` property is configured; treat that default as unset
+ * when `-runee` resolves to a matching runtime.
+ */
+export async function resolveLaunchJavaExecutable(
+    prepared: Pick<PreparedLaunch, 'javaExecutable' | 'runee'>,
+    config: Pick<BndLaunchConfiguration, 'javaExec'>,
+    serverJavaExec?: string,
+    findRuntime: (runee: string) => Promise<{ home: string; major: number } | undefined> = findJavaRuntimeHomeForRunee,
+    warn?: (message: string) => void,
+): Promise<string | undefined> {
+    if (config.javaExec) return config.javaExec;
+    const preparedExec = prepared.javaExecutable?.trim() || undefined;
+    const isServerDefault = !!preparedExec && !!serverJavaExec && sameExecutablePath(preparedExec, serverJavaExec);
+    if (preparedExec && !isServerDefault) return preparedExec;
+    if (prepared.runee) {
+        const runtime = await findRuntime(prepared.runee);
+        if (runtime) return javaExecutableFromHome(runtime.home);
+        warn?.(`No Java runtime found for -runee ${prepared.runee}; using the Java debugger default.`);
+    }
+    return preparedExec;
+}
+
 const xmlEntityLimitProperties = [
     'jdk.xml.maxGeneralEntitySizeLimit',
     'jdk.xml.totalEntitySizeLimit',
@@ -291,15 +336,15 @@ export class BndDebugConfigurationProvider implements vscode.DebugConfigurationP
         if (!prepared) return;
         for (const warning of prepared.warnings) this.log.warn(`${path.basename(target)}: ${warning}`);
 
-        let javaExec: string | undefined;
-        if (!config.javaExec && !prepared.javaExecutable && prepared.runee) {
-            const runtime = await findJavaRuntimeHomeForRunee(prepared.runee);
-            if (runtime) javaExec = javaExecutableFromHome(runtime.home);
-            else this.log.warn(`No Java runtime found for -runee ${prepared.runee}; using the Java debugger default.`);
-        }
-
-        const javaConfig = toJavaDebugConfiguration(prepared, config, javaExec);
-        this.log.info(`Launching ${target} (${kind}) with main class ${prepared.mainClass}`);
+        const javaExec = await resolveLaunchJavaExecutable(
+            prepared, config, this.server.javaExecutable?.(), findJavaRuntimeHomeForRunee,
+            message => this.log.warn(message),
+        );
+        const effectivePrepared = javaExec && javaExec !== prepared.javaExecutable
+            ? { ...prepared, javaExecutable: null }
+            : prepared;
+        const javaConfig = toJavaDebugConfiguration(effectivePrepared, config, javaExec);
+        this.log.info(`Launching ${target} (${kind}) with main class ${prepared.mainClass}${javaConfig.javaExec ? ` using ${javaConfig.javaExec}` : ''}`);
         if (inTask) {
             javaConfig.javaExec ??= bndJavaExecutable();
             try {
