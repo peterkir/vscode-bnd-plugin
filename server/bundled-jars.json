@@ -1,15 +1,15 @@
 {
   "repository": "https://github.com/peterkir/bnd.git",
-  "branch": "vscode-bundle",
-  "updated": "2026-11-27",
+  "branch": "bug-lsp-xml-entity-limits",
+  "updated": "2026-12-03",
   "jars": {
     "biz.aQute.bnd.lsp.jar": {
-      "sha256": "2064a335625dbcc64294ef9c0ea9e11977e207970af941823db122b5a691610f",
-      "size": 13161549,
+      "sha256": "6243b03a6da3c68e36208112d28b3ef3cd0d044d8463265b83c4eec76fc6bac5",
+      "size": 13161142,
       "Bundle-SymbolicName": "biz.aQute.bnd.lsp",
-      "Bundle-Version": "7.6.0.202611271341",
-      "Git-SHA": "5671cf6b21f19456fec9a80cf17a8337aef1bc4c",
-      "Git-Descriptor": "7.6.0.DEV-112-g5671cf6b2"
+      "Bundle-Version": "7.6.0.202612030840",
+      "Git-SHA": "dc4c481e923e9e108e046c0fd5daf5bdb5ad72cc",
+      "Git-Descriptor": "7.6.0.DEV-125-gdc4c481e9"
     },
     "jdtls/org.bndtools.jdtls.adapter.jar": {
       "sha256": "0f60bb46c4e0446c5138cf02bad254ee4c56592fbc991b1981a643b204417712",

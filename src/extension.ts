@@ -806,6 +806,24 @@ export function copyCustomServerJar(context: vscode.ExtensionContext, jarPath: s
     }
 }
 
+export const defaultXmlEntityLimitJvmArgs: readonly string[] = [
+    '-Djdk.xml.maxGeneralEntitySizeLimit=0',
+    '-Djdk.xml.totalEntitySizeLimit=0',
+    '-Djdk.xml.entityExpansionLimit=0',
+];
+
+/**
+ * Prepends JDK 24+ JAXP entity-limit overrides so large P2/OSGi repository XML
+ * indexes can be parsed, while letting explicit user settings in bnd.server.jvmArgs win.
+ */
+export function buildServerJvmArgs(userArgs: readonly string[]): string[] {
+    const defaults = defaultXmlEntityLimitJvmArgs.filter(flag => {
+        const prefix = flag.slice(0, flag.indexOf('=') + 1);
+        return !userArgs.some(arg => arg.startsWith(prefix));
+    });
+    return [...defaults, ...userArgs];
+}
+
 async function startLanguageClient(context: vscode.ExtensionContext): Promise<void> {
     const config = vscode.workspace.getConfiguration('bnd');
     if (!config.get<boolean>('server.enabled', true)) {
@@ -886,7 +904,7 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<vo
                     `Starting bnd Language Server JAR with Java ${javaInfo.major} (${javaInfo.rawVersion}) at "${javaInfo.executablePath}"`
                 );
 
-                const jvmArgs = config.get<string[]>('server.jvmArgs', []);
+                const jvmArgs = buildServerJvmArgs(config.get<string[]>('server.jvmArgs', []));
                 serverOptions = () => Promise.resolve(spawnJavaServer(javaInfo.executablePath, [...jvmArgs, '-jar', jarPath]));
             }
         }

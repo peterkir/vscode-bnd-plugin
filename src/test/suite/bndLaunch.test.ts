@@ -7,12 +7,14 @@ import {
     hasRunSpec,
     hasTestpath,
     isLaunchTarget,
+    isXmlEntityLimitError,
     launchDisposeCommand,
     launchPrepareCommand,
     parsePreparedLaunch,
     prepareLaunchWithBuildConfirmation,
     splitArguments,
     toJavaDebugConfiguration,
+    withDisabledXmlEntityLimits,
 } from '../../bndLaunch';
 
 const prepared = {
@@ -291,6 +293,66 @@ suite('bnd launch', () => {
             assert.deepStrictEqual(calls.filter(call => call[0] === launchDisposeCommand).map(call => call[1]), ['id-1', 'id-2']);
         } finally {
             window.withProgress = originalProgress;
+            channel.dispose();
+        }
+    });
+
+    test('detects XML entity limit errors and offers an action to disable them', async () => {
+        assert.strictEqual(
+            isXmlEntityLimitError('ParseError at [row,col]:[276335,139]\nMessage: JAXP00010003: The length of entity "[xml]" is "100.001" that exceeds the "100.000" limit set by "jdk.xml.maxGeneralEntitySizeLimit".'),
+            true
+        );
+        assert.strictEqual(isXmlEntityLimitError('No -runfw set'), false);
+        assert.deepStrictEqual(
+            withDisabledXmlEntityLimits(['-Xmx2g', '-Djdk.xml.maxGeneralEntitySizeLimit=100000']),
+            [
+                '-Xmx2g',
+                '-Djdk.xml.maxGeneralEntitySizeLimit=0',
+                '-Djdk.xml.totalEntitySizeLimit=0',
+                '-Djdk.xml.entityExpansionLimit=0',
+            ]
+        );
+
+        const server: LaunchServer = {
+            supports: async () => true,
+            execute: async () => ({ error: 'Message: JAXP00010003: limit set by "jdk.xml.maxGeneralEntitySizeLimit".' }),
+        };
+        const channel = log();
+        const provider = new BndDebugConfigurationProvider(server, channel);
+        const window = vscode.window as unknown as Record<string, unknown>;
+        const originals = { withProgress: window.withProgress, showErrorMessage: window.showErrorMessage };
+        const cfg = vscode.workspace.getConfiguration('bnd');
+        const prevGlobal = cfg.inspect<string[]>('server.jvmArgs')?.globalValue;
+        const buttons: string[][] = [];
+        window.withProgress = async (_options: unknown, task: () => Promise<unknown>) => task();
+        window.showErrorMessage = async (_message: string, ...items: string[]) => {
+            buttons.push(items);
+            return items[0];
+        };
+        const updatedEvent = new Promise<void>(resolve => {
+            const listener = vscode.workspace.onDidChangeConfiguration(event => {
+                if (event.affectsConfiguration('bnd.server.jvmArgs')) {
+                    listener.dispose();
+                    resolve();
+                }
+            });
+        });
+        try {
+            await provider.resolveDebugConfigurationWithSubstitutedVariables(undefined, {
+                type: 'bnd', request: 'launch', name: 'xml-fail', target: '/ws/p/app.bndrun', noDebug: true,
+            });
+            await Promise.race([
+                updatedEvent,
+                new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for bnd.server.jvmArgs update')), 2000)),
+            ]);
+            assert.deepStrictEqual(buttons, [['Disable XML Entity Limits']]);
+            const updated = vscode.workspace.getConfiguration('bnd').get<string[]>('server.jvmArgs', []);
+            assert.ok(updated.includes('-Djdk.xml.maxGeneralEntitySizeLimit=0'));
+            assert.ok(updated.includes('-Djdk.xml.totalEntitySizeLimit=0'));
+            assert.ok(updated.includes('-Djdk.xml.entityExpansionLimit=0'));
+        } finally {
+            Object.assign(window, originals);
+            await cfg.update('server.jvmArgs', prevGlobal, vscode.ConfigurationTarget.Global);
             channel.dispose();
         }
     });

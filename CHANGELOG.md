@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.1 (Unreleased)
+
+### Fixed
+- Large OSGi and P2 repository XML indexes failed with `JAXP00010003` (`jdk.xml.maxGeneralEntitySizeLimit`) on Java 24 and later when launching or browsing repositories:
+  - The extension now prepends `-Djdk.xml.maxGeneralEntitySizeLimit=0`, `-Djdk.xml.totalEntitySizeLimit=0`, and `-Djdk.xml.entityExpansionLimit=0` when starting the Java language server unless overridden in `bnd.server.jvmArgs`.
+  - The bundled `biz.aQute.bnd.lsp` server also disables those three JDK XML entity size limits at startup when unset on the JVM command line (bndtools/bnd#7562).
+  - If a launch still fails with a `JAXP00010003` / `jdk.xml.*` entity limit error (for example with an explicit limit or a custom server), the error notification now offers a **Disable XML Entity Limits** action that updates `bnd.server.jvmArgs` and restarts the language server.
+
 ## 0.33.0 (Unreleased)
 
 ### Added

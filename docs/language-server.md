@@ -54,7 +54,7 @@ Older custom or socket servers may lack newer commands. Use the bundled JAR or u
 
 ### Java runtime for the server
 
-By default the server starts with `JAVA_HOME` or the `java` on your `PATH`. Set `bnd.server.javaExecutable` to use another runtime and `bnd.server.jvmArgs` for additional JVM arguments, for example `-Xmx1g`.
+By default the server starts with `JAVA_HOME` or the `java` on your `PATH`. Set `bnd.server.javaExecutable` to use another runtime and `bnd.server.jvmArgs` for additional JVM arguments, for example `-Xmx1g`. The extension prepends `-Djdk.xml.maxGeneralEntitySizeLimit=0`, `-Djdk.xml.totalEntitySizeLimit=0`, and `-Djdk.xml.entityExpansionLimit=0` so Java 24+ can parse large P2 and OSGi repository indexes; set any of these properties in `bnd.server.jvmArgs` to override the default.
 
 ## Status and disabling the server
 

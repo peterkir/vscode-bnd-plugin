@@ -10,7 +10,14 @@ import {
     LanguageClientOptions,
     ServerOptions,
 } from 'vscode-languageclient/node';
-import { copyCustomServerJar, executeServerCommand, inspectJavaExecutable, normalizePath } from '../../extension';
+import {
+    buildServerJvmArgs,
+    copyCustomServerJar,
+    defaultXmlEntityLimitJvmArgs,
+    executeServerCommand,
+    inspectJavaExecutable,
+    normalizePath,
+} from '../../extension';
 import { effectiveCommand, parseEffectiveResult } from '../../effectiveProperties';
 import { launchDisposeCommand } from '../../bndLaunch';
 
@@ -37,6 +44,20 @@ suite('Java runtime inspection', () => {
             fs.rmSync(tmp, { recursive: true, force: true });
         }
     });
+    test('prepends default XML entity limit JVM args unless overridden by user', () => {
+        assert.deepStrictEqual(buildServerJvmArgs([]), [...defaultXmlEntityLimitJvmArgs]);
+        assert.deepStrictEqual(buildServerJvmArgs(['-Xmx2g']), [...defaultXmlEntityLimitJvmArgs, '-Xmx2g']);
+        assert.deepStrictEqual(
+            buildServerJvmArgs(['-Xmx2g', '-Djdk.xml.maxGeneralEntitySizeLimit=500000']),
+            [
+                '-Djdk.xml.totalEntitySizeLimit=0',
+                '-Djdk.xml.entityExpansionLimit=0',
+                '-Xmx2g',
+                '-Djdk.xml.maxGeneralEntitySizeLimit=500000',
+            ]
+        );
+    });
+
     test('normalizes MSYS / Git Bash POSIX drive prefix on Windows', () => {
         const input = '/c/Users/test/java';
         const normalized = normalizePath(input);
