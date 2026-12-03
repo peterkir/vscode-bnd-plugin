@@ -1,3 +1,4 @@
+import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -191,6 +192,23 @@ function canonicalExecutablePath(value: string): string {
     } catch {
         return resolved;
     }
+}
+
+/**
+ * Returns `<java.home>/bin/java` of a JVM command, which is the path bnd reports for the language
+ * server's own JVM. A bare command such as `java` is resolved through the JVM's reported `java.home`,
+ * because the PATH lookup is not available to a path comparison. Falls back to the command itself.
+ */
+export function resolveJavaCommandExecutable(command: string,
+    run: (command: string) => string | undefined = defaultJavaSettings): string {
+    const home = run(command)?.match(/^\s*java\.home\s*=\s*(.+?)\s*$/m)?.[1];
+    return home ? javaExecutableFromHome(home) : command;
+}
+
+function defaultJavaSettings(command: string): string | undefined {
+    const result = cp.spawnSync(command, ['-XshowSettings:properties', '-version'],
+        { encoding: 'utf8', timeout: 5000, windowsHide: true });
+    return result.error ? undefined : `${result.stderr ?? ''}\n${result.stdout ?? ''}`;
 }
 
 export function sameExecutablePath(a: string, b: string): boolean {

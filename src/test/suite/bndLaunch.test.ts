@@ -13,6 +13,7 @@ import {
     launchPrepareCommand,
     parsePreparedLaunch,
     prepareLaunchWithBuildConfirmation,
+    resolveJavaCommandExecutable,
     resolveLaunchJavaExecutable,
     sameExecutablePath,
     splitArguments,
@@ -118,6 +119,25 @@ suite('bnd launch', () => {
         assert.match(warnings[0], /JavaSE-99/);
         assert.ok(sameExecutablePath('/jdk-21/bin/java', '/jdk-21/bin/../bin/java'));
         assert.ok(!sameExecutablePath('/jdk-21/bin/java', '/jdk-25/bin/java'));
+    });
+
+    test('resolves a PATH-selected server JVM through its java.home before comparing', async () => {
+        const settings = '    java.class.version = 65.0\n    java.home = /jdk-21\n    java.vendor = Eclipse Adoptium\n';
+        const bin = (home: string) => path.join(home, 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
+        const serverJava = resolveJavaCommandExecutable('java', () => settings);
+        assert.strictEqual(serverJava, bin('/jdk-21'));
+        assert.strictEqual(resolveJavaCommandExecutable('java', () => undefined), 'java');
+        assert.strictEqual(resolveJavaCommandExecutable('java', () => 'no settings'), 'java');
+        assert.strictEqual(
+            await resolveLaunchJavaExecutable({ javaExecutable: bin('/jdk-21'), runee: 'JavaSE-25' }, {}, serverJava,
+                async () => ({ home: '/jdk-25', major: 25 })),
+            bin('/jdk-25'),
+        );
+    });
+
+    test('reads java.home of the java command on PATH', () => {
+        const resolved = resolveJavaCommandExecutable('java');
+        assert.ok(path.isAbsolute(resolved), resolved);
     });
 
     test('parses server responses and reports launch errors', () => {

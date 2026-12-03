@@ -30,7 +30,7 @@ import { cliPaletteVisible, registerCliCommands, setCliPaletteVisible } from './
 import { registerExplorerView } from './bndExplorer';
 import { findBndWorkspaces } from './bndRepositories';
 import { registerExportCommand } from './bndExport';
-import { registerLaunchSupport } from './bndLaunch';
+import { registerLaunchSupport, resolveJavaCommandExecutable } from './bndLaunch';
 import { registerWorkspaceWizards } from './bndWizards';
 import { RepositoriesProvider, registerRepositoriesView } from './bndRepositories';
 import { EclipseInstance } from './eclipseCoexistence';
@@ -52,6 +52,7 @@ let autoBuild: AutoBuildController | undefined;
 let autoBuildSupportedContext: boolean | undefined;
 let fileWatchers: vscode.FileSystemWatcher[] = [];
 let javaServerStop: (() => void) | undefined;
+let activeServerJavaCommand: string | undefined;
 let activeServerJavaExecutable: string | undefined;
 let configRestartTimer: NodeJS.Timeout | undefined;
 export let outputChannel: vscode.LogOutputChannel;
@@ -317,7 +318,12 @@ export function activate(context: vscode.ExtensionContext): BndExtensionApi {
             if (!client) throw new Error(serverUnavailableMessage());
             return executeServerCommand(client, command, args, token);
         },
-        javaExecutable: () => activeServerJavaExecutable,
+        javaExecutable: () => {
+            if (activeServerJavaCommand && !activeServerJavaExecutable) {
+                activeServerJavaExecutable = resolveJavaCommandExecutable(activeServerJavaCommand);
+            }
+            return activeServerJavaExecutable;
+        },
     }, outputChannel);
     registerSelectionEvaluation(context, {
         supports: supportsServerCommand,
@@ -827,6 +833,7 @@ export function buildServerJvmArgs(userArgs: readonly string[]): string[] {
 }
 
 async function startLanguageClient(context: vscode.ExtensionContext): Promise<void> {
+    activeServerJavaCommand = undefined;
     activeServerJavaExecutable = undefined;
     const config = vscode.workspace.getConfiguration('bnd');
     if (!config.get<boolean>('server.enabled', true)) {
@@ -908,7 +915,7 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<vo
                 );
 
                 const jvmArgs = buildServerJvmArgs(config.get<string[]>('server.jvmArgs', []));
-                activeServerJavaExecutable = javaInfo.executablePath;
+                activeServerJavaCommand = javaInfo.executablePath;
                 serverOptions = () => Promise.resolve(spawnJavaServer(javaInfo.executablePath, [...jvmArgs, '-jar', jarPath]));
             }
         }
@@ -1001,6 +1008,7 @@ async function stopLanguageClient(): Promise<void> {
     await clientReady?.then(undefined, () => undefined);
     client = undefined;
     clientReady = undefined;
+    activeServerJavaCommand = undefined;
     activeServerJavaExecutable = undefined;
     autoBuild?.stop();
     try {
