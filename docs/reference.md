@@ -28,7 +28,7 @@ Open settings with <kbd>Ctrl</kbd>+<kbd>,</kbd> and search for `bnd`, or edit `s
 | `bnd.server.jarUrl` | `""` | https URL for the `url` source. **Machine.** |
 | `bnd.server.jarSha256` | `""` | Optional SHA-256 of the JAR at `jarUrl`. The download is rejected on mismatch. **Machine.** |
 | `bnd.server.javaExecutable` | `""` | Java executable for the server. Empty uses `JAVA_HOME` or the `java` on `PATH`. |
-| `bnd.server.jvmArgs` | `[]` | Additional JVM arguments for the Java server. |
+| `bnd.server.jvmArgs` | `[]` | Additional JVM arguments for the Java server. Defaults for `jdk.xml.*` entity limits are prepended unless overridden here. |
 | `bnd.server.socketPort` | `5007` | TCP port for `socket` mode. |
 
 ### Build and workspace

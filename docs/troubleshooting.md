@@ -55,13 +55,14 @@ The server needs Java 17 or later. Set `bnd.server.javaExecutable` to a suitable
 
 ### Large P2 indexes fail with JAXP00010003
 
-Large Eclipse P2 indexes can exceed the XML entity limits of Java 24 and later. Add both arguments to `bnd.server.jvmArgs` and restart the server:
+Large Eclipse P2 and OSGi repository indexes can exceed the XML entity limits of Java 24 and later. The extension and bundled language server disable `jdk.xml.maxGeneralEntitySizeLimit`, `jdk.xml.totalEntitySizeLimit`, and `jdk.xml.entityExpansionLimit` by default. If you still see `JAXP00010003` (for example with a custom server in socket mode or an explicit limit in `bnd.server.jvmArgs`), use the **Disable XML Entity Limits** button on the launch error notification or add these arguments to `bnd.server.jvmArgs` and restart the server:
 
 ```json
 {
   "bnd.server.jvmArgs": [
     "-Djdk.xml.maxGeneralEntitySizeLimit=0",
-    "-Djdk.xml.totalEntitySizeLimit=0"
+    "-Djdk.xml.totalEntitySizeLimit=0",
+    "-Djdk.xml.entityExpansionLimit=0"
   ]
 }
 ```

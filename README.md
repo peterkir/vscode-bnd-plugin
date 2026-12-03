@@ -193,7 +193,7 @@ When a VS Code folder is open but no bnd workspace is found, the bnd Explorer re
 
    ![Generated RCP workspace with app.ui_shared.bndrun open and P2 repositories listed](docs/images/wizard-add-fragments-result.png)
 
-Note: the `.bndrun` created by the RCP fragments shows a problem marker until the P2 repositories are indexed and the projects are built; the Repositories view and `bnd-cli: Build Project` populate them. Large Eclipse P2 indexes can exceed the XML entity limits of Java 24 and later; add `-Djdk.xml.maxGeneralEntitySizeLimit=0` and `-Djdk.xml.totalEntitySizeLimit=0` to `bnd.server.jvmArgs` if the language server reports `JAXP00010003`.
+Note: the `.bndrun` created by the RCP fragments shows a problem marker until the P2 repositories are indexed and the projects are built; the Repositories view and `bnd-cli: Build Project` populate them. The extension and bundled language server disable the Java 24+ XML entity size limits (`jdk.xml.maxGeneralEntitySizeLimit`, `jdk.xml.totalEntitySizeLimit`, `jdk.xml.entityExpansionLimit`) by default so large Eclipse P2 indexes parse without `JAXP00010003`; you can override any of those properties in `bnd.server.jvmArgs`.
 
 The workspace produced by these steps is stored in the repository as [examples/com.example.rcp](examples/com.example.rcp) and can be copied to a scratch folder and opened with `npm run example -- prepare --open`; `npm run example -- test` runs its SWTBot tests with the bnd CLI. See [DEV.md](DEV.md#example-rcp-workspace).
 

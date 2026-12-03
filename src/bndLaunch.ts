@@ -181,6 +181,31 @@ function javaExecutableFromHome(home: string): string {
     return path.join(home, 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
 }
 
+const xmlEntityLimitProperties = [
+    'jdk.xml.maxGeneralEntitySizeLimit',
+    'jdk.xml.totalEntitySizeLimit',
+    'jdk.xml.entityExpansionLimit',
+] as const;
+
+export function isXmlEntityLimitError(message: string): boolean {
+    return /JAXP00010003|jdk\.xml\.(maxGeneralEntitySizeLimit|totalEntitySizeLimit|entityExpansionLimit)/i.test(message);
+}
+
+export function withDisabledXmlEntityLimits(currentArgs: readonly string[]): string[] {
+    const prefixes = xmlEntityLimitProperties.map(prop => `-D${prop}=`);
+    const filtered = currentArgs.filter(arg => !prefixes.some(prefix => arg.startsWith(prefix)));
+    return [...filtered, ...prefixes.map(prefix => `${prefix}0`)];
+}
+
+async function disableServerXmlEntityLimits(): Promise<void> {
+    const cfg = vscode.workspace.getConfiguration('bnd');
+    const inspected = cfg.inspect<string[]>('server.jvmArgs');
+    const hasWorkspaceValue = inspected?.workspaceValue !== undefined;
+    const current = hasWorkspaceValue ? inspected.workspaceValue! : (inspected?.globalValue ?? []);
+    const target = hasWorkspaceValue ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+    await cfg.update('server.jvmArgs', withDisabledXmlEntityLimits(current), target);
+}
+
 export class BndDebugConfigurationProvider implements vscode.DebugConfigurationProvider {
     /** Launches whose JVM may outlive the debug session, keyed by target. */
     private readonly detached = new Map<string, string>();
@@ -219,7 +244,14 @@ export class BndDebugConfigurationProvider implements vscode.DebugConfigurationP
         } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
             this.log.error(`bnd launch failed: ${message}`);
-            void vscode.window.showErrorMessage(`bnd launch failed: ${message}`);
+            if (isXmlEntityLimitError(message)) {
+                const action = 'Disable XML Entity Limits';
+                void vscode.window.showErrorMessage(`bnd launch failed: ${message}`, action).then(async choice => {
+                    if (choice === action) await disableServerXmlEntityLimits();
+                });
+            } else {
+                void vscode.window.showErrorMessage(`bnd launch failed: ${message}`);
+            }
         }
         // The bnd session is replaced by a Java debug session.
         return undefined;
