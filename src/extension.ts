@@ -21,6 +21,7 @@ import {
     chooseConfigurationTarget,
     classOutputGlob,
     deletedFilesGlob,
+    isWorkspaceCacheFile,
     supportsAutoBuild,
     targetFolderDeletionChange,
     targetFolderName,
@@ -942,6 +943,11 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<vo
         outputChannel,
         synchronize: {
             fileEvents: fileWatchers,
+        },
+        middleware: {
+            workspace: {
+                didChangeWatchedFile: (event, next) => isWorkspaceCacheFile(event.uri) ? Promise.resolve() : next(event),
+            },
         },
         initializationFailedHandler: (error) => {
             const msg = error instanceof Error ? (error.stack || error.message) : String(error);
