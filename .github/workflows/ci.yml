@@ -4,6 +4,8 @@ on:
   push:
     branches: ["main", "master"]
   pull_request:
+  # Started by bnd-watchdog.yml when bnd master has new language server commits; publishes a pre-release.
+  workflow_dispatch:
   # Reused by release.yml so a release ships the artifact of a full, tested build.
   workflow_call:
     inputs:
@@ -124,7 +126,7 @@ jobs:
   prerelease:
     name: Publish pre-release
     needs: build
-    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -147,6 +149,38 @@ jobs:
 
       - name: Install server dependencies
         run: npm ci --prefix server
+
+      # Pre-releases always bundle the language server built from the current bnd master;
+      # releases keep the pinned JARs of server/bundled-jars.json.
+      - name: Check out bnd master
+        uses: actions/checkout@v6
+        with:
+          repository: bndtools/bnd
+          ref: master
+          path: bnd-master
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build language server JARs from bnd master
+        working-directory: bnd-master
+        run: |
+          # The LSP targets Java 17; a missing prefs file would build it for Java 21.
+          mkdir -p biz.aQute.bnd.lsp/.settings
+          [ -f biz.aQute.bnd.lsp/.settings/org.eclipse.jdt.core.prefs ] || cp cnf/.settings/org.eclipse.jdt.core.prefs biz.aQute.bnd.lsp/.settings/
+          ./gradlew --no-daemon :biz.aQute.bnd.lsp:build :org.bndtools.jdtls.adapter:jar
+
+      - name: Bundle the master JARs
+        run: |
+          node scripts/bundledJars.mjs update --workspace bnd-master
+          rm -rf bnd-master
+          timeout 20 java -jar server/biz.aQute.bnd.lsp.jar < /dev/null > smoke.log 2>&1 || true
+          grep -q "Starting bnd Language Server on stdio" smoke.log
+          rm smoke.log
+          node scripts/bundledJars.mjs notes >> "$GITHUB_STEP_SUMMARY"
 
       - name: Compute pre-release version
         id: version

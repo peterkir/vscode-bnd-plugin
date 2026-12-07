@@ -513,9 +513,11 @@ npm run server:verify            # what CI, the Release gates, and npm test run
 
 `server:verify` fails when a JAR's SHA-256 or manifest headers differ from the lock, so a JAR cannot change silently. Commit the JARs and the lock together and mention the provenance in the PR; the GitHub Release notes list it automatically. The lock file is excluded from the VSIX.
 
-#### bnd master watchdog
+#### Pre-releases use bnd master, releases use pinned JARs
 
-`.github/workflows/bnd-watchdog.yml` runs every 6 hours (and on demand, with an optional `force` input). It reads the build time from the `Bundle-Version` qualifier of the bundled JARs and asks the GitHub API for newer commits on `bndtools/bnd` `master` in `biz.aQute.bnd.lsp` and `org.bndtools.jdtls.adapter`. If there are any, it builds both JARs from the master head (Java 21, `./gradlew :biz.aQute.bnd.lsp:build :org.bndtools.jdtls.adapter:jar`), runs `server:update` and `server:verify`, smoke-tests the JAR, bumps the patch version, adds a `CHANGELOG.md` entry, and opens a `bnd-sync/<sha>` PR. Merging it makes the `prerelease` job of `ci.yml` publish a Marketplace pre-release. Review the PR for new language server features that need documentation and tests. Set the repository secret `BND_SYNC_TOKEN` (PAT with contents and pull-requests write) so CI runs on the PR; the default `GITHUB_TOKEN` does not trigger workflows. The lock file's `repository`/`branch` fields then point at `bndtools/bnd` `master`.
+The `prerelease` job of `ci.yml` always checks out `bndtools/bnd` `master`, builds both JARs (Java 21, `./gradlew :biz.aQute.bnd.lsp:build :org.bndtools.jdtls.adapter:jar`), smoke-tests the language server JAR, runs `server:update` on the runner and packages the pre-release with them. The bnd commit is in the job summary. Nothing is committed back. Releases (tag builds) and every other CI job use the committed JARs pinned by `server/bundled-jars.json`, so a release never contains unreviewed bnd code; to move the pin, run `npm run server:update` in a PR.
+
+`.github/workflows/bnd-watchdog.yml` runs every 6 hours (and on demand, with an optional `force` input). It looks for commits on `bndtools/bnd` `master` in `biz.aQute.bnd.lsp` and `org.bndtools.jdtls.adapter` newer than the last successful `ci.yml` run on the default branch. If there are any, it starts `ci.yml` on the default branch with `workflow_dispatch`, which publishes a new pre-release. It needs no extra secrets.
 
 ---
 

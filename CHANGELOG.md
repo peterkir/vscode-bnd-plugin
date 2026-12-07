@@ -3,7 +3,7 @@
 ## 0.33.2 (Unreleased)
 
 ### Added
-- Repository workflow `bnd-watchdog.yml` watches `bndtools/bnd` `master` for new language server commits, rebuilds the bundled JARs, and opens a sync PR that leads to a Marketplace pre-release once merged.
+- Marketplace pre-releases bundle a language server built from the current `bndtools/bnd` `master`; releases keep the pinned JARs. The workflow `bnd-watchdog.yml` starts a new pre-release when bnd master has new language server commits.
 
 ### Fixed
 - Launching a `.bndrun` or `bnd.bnd` file with `-runee` (including `-runee` inherited via `-include`) used the language server's own JVM instead of a matching configured Java runtime on macOS and Linux, because bnd's `ProjectLauncher.getJavaExecutable("java")` returns `<java.home>/bin/java` as the default. The client now treats a `javaExecutable` matching the language server's JVM as the default and resolves `-runee` against `java.configuration.runtimes` (then `bnd.cli.javaExecutable`, `JAVA_HOME`, and `PATH`). A server started with a bare `java` command (`bnd.server.javaExecutable: "java"` or the `PATH` fallback) is identified through the `java.home` the JVM reports, so this also works for it.
