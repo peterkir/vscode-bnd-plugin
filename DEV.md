@@ -275,7 +275,7 @@ Launch the workspace configured by `BND_SAMPLE_WORKSPACE` using the command abov
    - Test `bnd.server.mode`: `node`, `java`, `socket`.
    - Run command: `bnd: Enable/Disable Language Server`; check that the **bnd LS** status bar item follows the state, that no server process remains while disabled, and that enabling starts the configured mode again.
    - Parallel use with Eclipse: start Eclipse with the sample workspace root as its workspace location (or write a `.metadata/.lock_info` with `process-id=<pid of a running process>` into the root); check that the **Eclipse** status bar item and the warning appear, and that the item disappears after the process exits or `bnd.eclipse.detect` is set to `false`.
-   - Run command: `bnd: Configure Parallel Use with Eclipse...`; check the confirmation, the generated `cnf/ext/vscode-outputs.bnd`, the follow-up hints in the **bnd Language Server** output channel, the refusal when `cnf/build.bnd` defines `bin`, `testbin`, or `target-dir`, and the removal on a second run. Run command: `bnd: Eclipse Parallel Use...` and check each entry.
+   - Run command: `bnd: Configure Parallel Use with Eclipse...`; check the confirmation, the generated `cnf/ext/vscode-outputs.bnd`, the follow-up hints in the **bnd Language Server** output channel, the route-by-driver offer when `cnf/ext/defaults.bnd` or `cnf/build.bnd` defines `bin`, `testbin`, or `target-dir` and its reversal on removal, and the removal on a second run. Run command: `bnd: Eclipse Parallel Use...` and check each entry.
    - Run command: `bnd: Restart Language Server`.
    - Run command: `bnd: Resolve Runbundles (LSP)`.
    - Run command: `bnd: Build Project (LSP)`.

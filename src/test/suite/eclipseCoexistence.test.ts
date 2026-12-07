@@ -236,6 +236,33 @@ suite('Parallel use with Eclipse', () => {
         assert.strictEqual(inspectTwinConfiguration(fromExtension).configured, false);
     });
 
+    test('routes existing output definitions by the twin suffix and reverts them on removal', () => {
+        const root = bndWorkspace();
+        const defaults = 'src:          src\r\nbin:          bin\r\ntestbin:      bin_test\r\ntarget-dir:   generated\r\n';
+        write(root, 'cnf/ext/defaults.bnd', defaults);
+        const file = path.join(root, 'cnf', 'ext', 'vscode-outputs.bnd');
+        assert.strictEqual(configureTwin(root).refused, true);
+        assert.strictEqual(fs.existsSync(file), false);
+
+        const result = configureTwin(root, { adopt: true });
+        assert.strictEqual(result.refused, false);
+        assert.strictEqual(result.written, true);
+        assert.strictEqual(fs.readFileSync(path.join(root, 'cnf', 'ext', 'defaults.bnd'), 'utf8'),
+            'src:          src\r\nbin:          bin${vscode.outputs}\r\ntestbin:      bin_test${vscode.outputs}\r\ntarget-dir:   generated${vscode.outputs}\r\n');
+        assert.strictEqual(fs.readFileSync(file, 'utf8'), 'vscode.outputs: ${if;${driver;vscode};.vscode}\n'
+            .replace(/^/, twinConfigurationContent.split('vscode.outputs')[0]));
+        assert.deepStrictEqual(inspectTwinConfiguration(root).workspaceOverrides, []);
+        assert.strictEqual(configureTwin(root, { adopt: true }).written, false);
+
+        assert.strictEqual(removeTwin(root), true);
+        assert.strictEqual(fs.readFileSync(path.join(root, 'cnf', 'ext', 'defaults.bnd'), 'utf8'), defaults);
+
+        const multiline = bndWorkspace();
+        write(multiline, 'cnf/ext/defaults.bnd', 'bin: a\\\n  b\n');
+        assert.strictEqual(configureTwin(multiline, { adopt: true }).refused, true);
+        assert.strictEqual(fs.readFileSync(path.join(multiline, 'cnf', 'ext', 'defaults.bnd'), 'utf8'), 'bin: a\\\n  b\n');
+    });
+
     test('reports project overrides and launches that share runtime storage', () => {
         const root = bndWorkspace();
         write(root, 'own.output/bnd.bnd', 'Bundle-Version: 1.0.0\ntarget-dir: target\nbin: target/classes\n');

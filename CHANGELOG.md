@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.33.2 (Unreleased)
+## 0.34.0 (Unreleased)
+
+### Changed
+- **bnd: Configure Parallel Use with Eclipse...** no longer stops when `bin`, `testbin`, or `target-dir` are already defined in `cnf/build.bnd` or `cnf/ext/*.bnd` (for example Gradle defaults). After confirmation it appends `${vscode.outputs}` to those single-line definitions; removing the separate output reverts the edit.
 
 ### Added
 - Repository workflow `bnd-watchdog.yml` watches `bndtools/bnd` `master` for new language server commits, rebuilds the bundled JARs, and opens a sync PR that leads to a Marketplace pre-release once merged.

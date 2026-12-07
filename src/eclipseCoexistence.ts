@@ -174,15 +174,81 @@ function listEntries(directory: string): fs.Dirent[] {
     }
 }
 
-function outputOverrides(workspaceRoot: string, relative: string): OutputOverride[] {
+const routeSuffix = '${vscode.outputs}';
+
+// A definition that already follows the driver or the twin configuration needs no change.
+function isRouted(line: string): boolean {
+    return line.includes('${driver') || line.includes(routeSuffix);
+}
+
+function outputOverrides(workspaceRoot: string, relative: string, routed = false): OutputOverride[] {
     const text = readText(path.join(workspaceRoot, ...relative.split('/')));
     if (text === undefined) return [];
     const overrides: OutputOverride[] = [];
     text.split(/\r?\n/).forEach((line, index) => {
         const match = outputKey.exec(line);
-        if (match) overrides.push({ file: relative, line: index + 1, key: match[1] });
+        if (match && isRouted(line) === routed) overrides.push({ file: relative, line: index + 1, key: match[1] });
     });
     return overrides;
+}
+
+function workspaceOutputFiles(workspaceRoot: string): string[] {
+    const files = ['cnf/build.bnd'];
+    const generated = path.posix.basename(twinConfigurationPath);
+    for (const entry of listEntries(path.join(workspaceRoot, 'cnf', 'ext'))) {
+        if (entry.isFile() && entry.name.endsWith('.bnd') && entry.name !== generated) files.push(`cnf/ext/${entry.name}`);
+    }
+    return files;
+}
+
+function routedKeys(workspaceRoot: string): Set<string> {
+    return new Set(workspaceOutputFiles(workspaceRoot).flatMap(file => outputOverrides(workspaceRoot, file, true)).map(override => override.key));
+}
+
+function twinContent(workspaceRoot: string): string {
+    const defined = routedKeys(workspaceRoot);
+    return twinConfigurationContent.split('\n').filter(line => {
+        const match = outputKey.exec(line);
+        return !match || !defined.has(match[1]);
+    }).join('\n');
+}
+
+const definitionLine = /^((?:bin|testbin|target-dir)[ \t]*[:=][ \t]*)(.*?)([ \t]*)$/;
+
+/**
+ * Appends the twin suffix to workspace-level definitions, e.g. Gradle-style defaults in `cnf/ext/defaults.bnd`.
+ * Writes nothing unless every definition is a single line with a value.
+ */
+function routeOverrides(workspaceRoot: string, overrides: OutputOverride[]): boolean {
+    const edits = new Map<string, { text: string; eol: string; lines: string[] }>();
+    for (const override of overrides) {
+        let edit = edits.get(override.file);
+        if (!edit) {
+            const text = readText(path.join(workspaceRoot, ...override.file.split('/')));
+            if (text === undefined) return false;
+            edit = { text, eol: text.includes('\r\n') ? '\r\n' : '\n', lines: text.split(/\r?\n/) };
+            edits.set(override.file, edit);
+        }
+        const match = definitionLine.exec(edit.lines[override.line - 1]);
+        if (!match || !match[2] || match[2].endsWith('\\')) return false;
+        edit.lines[override.line - 1] = `${match[1]}${match[2]}${routeSuffix}${match[3]}`;
+    }
+    for (const [file, edit] of edits) fs.writeFileSync(path.join(workspaceRoot, ...file.split('/')), edit.lines.join(edit.eol), 'utf8');
+    return true;
+}
+
+function unrouteOverrides(workspaceRoot: string): void {
+    for (const file of workspaceOutputFiles(workspaceRoot)) {
+        const target = path.join(workspaceRoot, ...file.split('/'));
+        const text = readText(target);
+        if (text === undefined) continue;
+        const changed = text.split(/\r?\n/).map(line => {
+            const match = definitionLine.exec(line);
+            return match && match[2].endsWith(routeSuffix) && match[2].length > routeSuffix.length
+                ? `${match[1]}${match[2].slice(0, -routeSuffix.length)}${match[3]}` : line;
+        }).join(text.includes('\r\n') ? '\r\n' : '\n');
+        if (changed !== text) fs.writeFileSync(target, changed, 'utf8');
+    }
 }
 
 // The target directory follows the driver once the twin configuration exists.
@@ -193,13 +259,7 @@ function sharesLaunchStorage(text: string): boolean {
 }
 
 export function inspectTwinConfiguration(workspaceRoot: string): TwinInspection {
-    const generated = path.posix.basename(twinConfigurationPath);
-    const workspaceOverrides = outputOverrides(workspaceRoot, 'cnf/build.bnd');
-    for (const entry of listEntries(path.join(workspaceRoot, 'cnf', 'ext'))) {
-        if (entry.isFile() && entry.name.endsWith('.bnd') && entry.name !== generated) {
-            workspaceOverrides.push(...outputOverrides(workspaceRoot, `cnf/ext/${entry.name}`));
-        }
-    }
+    const workspaceOverrides = workspaceOutputFiles(workspaceRoot).flatMap(file => outputOverrides(workspaceRoot, file));
     const projectOverrides: OutputOverride[] = [];
     const sharedLaunchStorage: string[] = [];
     const staleClasspaths: string[] = [];
@@ -235,18 +295,26 @@ export function removeStaleClasspathEntries(workspaceRoot: string): string[] {
     return changed;
 }
 
-/** Writes nothing while `bin`, `testbin`, or `target-dir` are defined elsewhere in the workspace configuration. */
-export function configureTwin(workspaceRoot: string): ConfigureTwinResult {
+/**
+ * Writes nothing while `bin`, `testbin`, or `target-dir` are defined elsewhere in the workspace configuration,
+ * unless `adopt` is set: then those single-line definitions (for example Gradle defaults) get the twin suffix
+ * `${vscode.outputs}` so they keep their value for Eclipse, the bnd CLI and Gradle.
+ */
+export function configureTwin(workspaceRoot: string, options: { adopt?: boolean } = {}): ConfigureTwinResult {
     const file = twinConfigurationFile(workspaceRoot);
     const { workspaceOverrides } = inspectTwinConfiguration(workspaceRoot);
-    if (workspaceOverrides.length) return { file, written: false, refused: true, workspaceOverrides };
-    if (readText(file) === twinConfigurationContent) return { file, written: false, refused: false, workspaceOverrides };
+    if (workspaceOverrides.length && !(options.adopt && routeOverrides(workspaceRoot, workspaceOverrides))) {
+        return { file, written: false, refused: true, workspaceOverrides };
+    }
+    const content = twinContent(workspaceRoot);
+    if (readText(file) === content) return { file, written: false, refused: false, workspaceOverrides: [] };
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, twinConfigurationContent, 'utf8');
-    return { file, written: true, refused: false, workspaceOverrides };
+    fs.writeFileSync(file, content, 'utf8');
+    return { file, written: true, refused: false, workspaceOverrides: [] };
 }
 
 export function removeTwin(workspaceRoot: string): boolean {
+    unrouteOverrides(workspaceRoot);
     const file = twinConfigurationFile(workspaceRoot);
     if (!fs.existsSync(file)) return false;
     fs.rmSync(file, { force: true });

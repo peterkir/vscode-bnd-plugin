@@ -165,9 +165,18 @@ export function registerEclipseCoexistence(context: vscode.ExtensionContext, out
             const refuse = (overrides = inspection.workspaceOverrides) => vscode.window.showErrorMessage(
                 `Cannot configure separate output for ${name}: the workspace already defines output directories in `
                 + `${overrides.map(formatOverride).join(', ')}. Nothing was written. Remove these definitions or route them by \${driver} there.`);
+            let adopt = false;
             if (inspection.workspaceOverrides.length) {
-                void refuse();
-                return;
+                const route = 'Route by Driver';
+                const answer = await vscode.window.showWarningMessage(
+                    `${name} already defines output directories in ${inspection.workspaceOverrides.map(formatOverride).join(', ')}.`,
+                    {
+                        modal: true,
+                        detail: 'Append ${vscode.outputs} to these definitions, so VS Code gets bin.vscode, bin_test.vscode and generated.vscode '
+                            + 'while Eclipse, the bnd CLI and Gradle keep the configured values. "Remove Separate Output" reverts the edit.',
+                    }, route);
+                if (answer !== route) return;
+                adopt = true;
             }
             const create = 'Create';
             const javaFilters = javaResourceFilters();
@@ -186,7 +195,7 @@ export function registerEclipseCoexistence(context: vscode.ExtensionContext, out
                             : ''),
                 }, create);
             if (choice !== create) return;
-            const result = configureTwin(root);
+            const result = configureTwin(root, { adopt });
             if (result.refused) {
                 void refuse(result.workspaceOverrides);
                 return;
