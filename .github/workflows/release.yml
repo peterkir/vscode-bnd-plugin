@@ -74,6 +74,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      bnd-channel: release
 
   publish:
     name: Publish to GitHub and VS Code Marketplace
