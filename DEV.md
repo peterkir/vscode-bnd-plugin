@@ -130,7 +130,7 @@ To test modifications in `biz.aQute.bnd.lsp`:
    ```
    In Git Bash, get the absolute Windows path to paste into that setting with `cygpath -w "$BND_LSP_WORKSPACE/biz.aQute.bnd.lsp/generated/biz.aQute.bnd.lsp.jar"`. VS Code settings do not expand arbitrary shell environment variables. Alternatively, run **bnd: Select Language Server JAR...** → **Local file...**, which writes the User setting. `bnd.server.jar` takes precedence over `bnd.server.jarSource`.
 3. Restart the language server with **bnd: Restart Language Server**, or close and relaunch the development host. The extension launches a copy of the `bnd.server.jar` file from its global storage, so the build can overwrite the generated JAR while the server runs.
-4. To ship the change, run `npm run server:update` to copy the JARs into `server/` and rewrite `server/bundled-jars.json`, then run `npm test` (see [Bundled language server JARs](#bundled-language-server-jars)).
+4. To ship the change, run `npm run server:update` (`-- --channel snapshot` for the snapshot channel) to copy the JARs into `server/` (`server/snapshot/`) and rewrite `server/bundled-jars.json`, then run `npm test` (see [Bundled language server JARs](#bundled-language-server-jars)).
 
 ---
 
@@ -453,7 +453,7 @@ Repeat the relevant packaged smoke tests on this main artifact. Merge/squash pro
 
 ### Pre-release channel
 
-The `prerelease` job of `ci.yml` runs after a successful `build` job for every push to the default branch. It stamps the version `major.(minor+1).<run number>` derived from `package.json` (`0.26.0` on `main` yields pre-releases `0.27.<n>`), packages with `vsce package --pre-release`, uploads `bnd-<version>-prerelease.vsix` as a workflow artifact, and publishes it with `vsce publish --pre-release` when `VSCE_PAT` is configured. Without the secret the job prints a notice and succeeds; a re-run of a job whose version is already on the Marketplace skips publishing. The Marketplace accepts only numeric `major.minor.patch` versions and VS Code updates users to the highest version, so the pre-release always sorts above the release it is based on; the next minor release (`0.27.0`) stays below existing `0.27.<n>` pre-releases, which keeps pre-release users on the pre-release channel. Pre-release builds are not tagged and get no GitHub Release. The run number is per workflow file; renaming `ci.yml` resets it.
+The `prerelease` job of `ci.yml` runs after a successful `build` job for every push to the default branch. It stamps the version `major.(minor+1).<run number>` derived from `package.json` (`0.26.0` on `main` yields pre-releases `0.27.<n>`), packages with `vsce package --pre-release`, uploads `bnd-<version>-prerelease.vsix` as a workflow artifact, and publishes it with `vsce publish --pre-release` when `VSCE_PAT` is configured. Without the secret the job prints a notice and succeeds; a re-run of a job whose version is already on the Marketplace skips publishing. The Marketplace accepts only numeric `major.minor.patch` versions and VS Code updates users to the highest version, so the pre-release always sorts above the release it is based on; the next minor release (`0.27.0`) stays below existing `0.27.<n>` pre-releases, which keeps pre-release users on the pre-release channel. Pre-release builds are not tagged and get no GitHub Release. Before packaging, the job runs `node scripts/bundledJars.mjs channel snapshot`, so a pre-release starts the pinned bnd master snapshot language server by default while a release starts the pinned release channel (see [Bundled language server JARs](#bundled-language-server-jars)). The run number is per workflow file; renaming `ci.yml` resets it.
 
 Users opt in with **Switch to Pre-Release Version** on the extension page or `code --install-extension klibio.bnd --pre-release`.
 
@@ -501,24 +501,37 @@ Manual fallback: upload the verified release VSIX through the [Marketplace Manag
 
 ### Bundled language server JARs
 
-`server/biz.aQute.bnd.lsp.jar` and `server/jdtls/org.bndtools.jdtls.adapter.jar` are committed binaries built from the bnd source checkout (`fea-bnd-ls`); they are not published to a Maven repository. `server/bundled-jars.json` records for each JAR the source repository and branch, the `Bundle-Version`, `Git-SHA`, and `Git-Descriptor` from its manifest, and its SHA-256 and size.
+Two channels of the Java language server are committed as binaries and shipped in the VSIX; they are not published to a Maven repository (`biz.aQute.bnd.lsp` is in no bnd release yet).
+
+| Channel | Files | Pinned to | Default of |
+|---|---|---|---|
+| `release` | `server/biz.aQute.bnd.lsp.jar`, `server/jdtls/org.bndtools.jdtls.adapter.jar` | the latest stable bnd release that contains the language server | releases (tag builds) |
+| `snapshot` | `server/snapshot/biz.aQute.bnd.lsp.jar`, `server/snapshot/jdtls/org.bndtools.jdtls.adapter.jar` | bnd `master` | Marketplace pre-releases |
+
+`server/bundled-jars.json` is the lock file: the release entry is at the top level and the snapshot entry under `snapshot`. Each records the source repository, the branch or release tag, the `Bundle-Version`, `Git-SHA`, and `Git-Descriptor` of each JAR manifest, and its SHA-256 and size.
 
 ```bash
 # After ./gradlew :biz.aQute.bnd.lsp:jar :org.bndtools.jdtls.adapter:jar in the bnd checkout:
-npm run server:update            # copy both JARs from ../../bndtools/bnd.wt/fea-bnd-ls and rewrite the lock
-npm run server:update -- --workspace /path/to/bnd   # other checkout (or set BND_LSP_WORKSPACE)
-npm run server:lock              # rewrite the lock for the JARs already in server/
-npm run server:verify            # what CI, the Release gates, and npm test run
+npm run server:update                       # release channel from ../../bndtools/bnd.wt/fea-bnd-ls, rewrites the lock
+npm run server:update -- --channel snapshot --workspace /path/to/bnd   # snapshot channel (or set BND_LSP_WORKSPACE)
+npm run server:lock -- --channel snapshot   # rewrite the lock for the JARs already in the channel folder
+npm run server:verify                       # both channels; what CI, the Release gates, and npm test run
 ```
 
-`server:verify` fails when a JAR's SHA-256 or manifest headers differ from the lock, so a JAR cannot change silently. Commit the JARs and the lock together and mention the provenance in the PR; the GitHub Release notes list it automatically. The lock file is excluded from the VSIX.
+`server:verify` fails when a JAR's SHA-256 or manifest headers differ from the lock, so a JAR cannot change silently. Commit the JARs and the lock together and mention the provenance in the PR; the GitHub Release notes list both channels automatically. The lock file is excluded from the VSIX.
 
-#### Pre-releases use bnd master, releases use pinned JARs
+#### Choosing the channel at runtime
 
-The `prerelease` job of `ci.yml` always checks out `bndtools/bnd` `master`, builds both JARs (Java 21, `./gradlew :biz.aQute.bnd.lsp:build :org.bndtools.jdtls.adapter:jar`), smoke-tests the language server JAR, runs `server:update` on the runner and packages the pre-release with them. The bnd commit is in the job summary. Nothing is committed back. Releases (tag builds) and every other CI job use the committed JARs pinned by `server/bundled-jars.json`, so a release never contains unreviewed bnd code; to move the pin, run `npm run server:update` in a PR.
+The VSIX contains both language server JARs (`server/snapshot/jdtls/` is excluded). The setting `bnd.server.bundledChannel` (`default`, `release`, `snapshot`) selects which one the `bundled` source of `bnd.server.jarSource` starts; **bnd: Select Language Server JAR...** writes it (**Bundled: bnd release** / **Bundled: bnd master snapshot**). `default` reads `server/channel.json` (`{"defaultChannel":"snapshot"}`), which does not exist in the repository (git-ignored) and is created only by the `prerelease` job of `ci.yml` through `node scripts/bundledJars.mjs channel snapshot`; without the file the default is `release`. That command also copies the snapshot JDT LS adapter over `server/jdtls/`, because `contributes.javaExtensions` is static: the adapter always follows the channel of the build, not the runtime setting. Never run `channel snapshot` in a working tree you want to commit; `server:verify` would then fail. Releases and every other CI job keep `release` as the default.
 
-`.github/workflows/bnd-watchdog.yml` runs every 6 hours (and on demand, with an optional `force` input). It looks for commits on `bndtools/bnd` `master` in `biz.aQute.bnd.lsp` and `org.bndtools.jdtls.adapter` newer than the last successful `ci.yml` run on the default branch. If there are any, it starts `ci.yml` on the default branch with `workflow_dispatch`, which publishes a new pre-release. It needs no extra secrets.
+#### bnd watchdog
 
+`.github/workflows/bnd-watchdog.yml` runs every 6 hours (and on demand; the `force` input rebuilds the snapshot). It checks
+
+- **snapshot:** commits in `biz.aQute.bnd.lsp` and `org.bndtools.jdtls.adapter` on `bndtools/bnd` `master` newer than the build time (the `Bundle-Version` qualifier) of the pinned snapshot JARs;
+- **release:** whether the latest stable bnd release differs from the tag recorded for the release channel and contains both projects. bnd 7.5.0 does not, so the release channel stays on its current pin until a release ships the language server.
+
+If either changed, it builds the JARs (Java 21, `./gradlew :biz.aQute.bnd.lsp:build :org.bndtools.jdtls.adapter:jar`) at the master head or release tag, runs `server:update --channel <channel>` and `server:verify`, smoke-tests the JARs, bumps the patch version, adds a `CHANGELOG.md` entry, and opens a `bnd-sync/<sha>[-<tag>]` PR. Merging it makes the `prerelease` job of `ci.yml` publish a Marketplace pre-release with the snapshot as default. Review the PR for new language server features that need documentation and tests. Set the repository secret `BND_SYNC_TOKEN` (PAT with contents and pull-requests write) so CI runs on the PR; the default `GITHUB_TOKEN` does not trigger workflows.
 ---
 
 ## 7. Testing Published Version

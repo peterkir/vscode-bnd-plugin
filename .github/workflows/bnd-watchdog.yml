@@ -1,18 +1,20 @@
-name: bnd master watchdog
+name: bnd watchdog
 
-# Watches bndtools/bnd master for new commits in the Java language server projects
-# (biz.aQute.bnd.lsp, org.bndtools.jdtls.adapter). When there are any since the last CI run on the
-# default branch, it starts ci.yml there; the prerelease job of ci.yml builds the JARs from bnd master
-# and publishes a Marketplace pre-release. Releases keep using the pinned JARs of server/bundled-jars.json.
+# Keeps the two pinned language server channels of server/bundled-jars.json current and opens a PR for each change:
+#   snapshot  bndtools/bnd master (biz.aQute.bnd.lsp, org.bndtools.jdtls.adapter), default of pre-releases
+#   release   the latest stable bnd release that contains biz.aQute.bnd.lsp, default of releases
+# Merging the PR into the default branch lets ci.yml publish a Marketplace pre-release. A bnd release only moves
+# the release pin once it ships the language server; none does yet, so that channel stays on its current pin.
 #
-# Dispatching with the default GITHUB_TOKEN is allowed for workflow_dispatch.
+# A PR opened with the default GITHUB_TOKEN does not start other workflows. Set the repository secret
+# BND_SYNC_TOKEN (a PAT with contents and pull-requests write) so the PR gets the full CI run.
 on:
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       force:
-        description: "Start the pre-release build even when no newer bnd commits are found"
+        description: "Rebuild the snapshot channel even when no newer bnd commits are found"
         required: false
         default: false
         type: boolean
@@ -22,8 +24,8 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
-  actions: write
+  contents: write
+  pull-requests: write
 
 env:
   BND_REPO: bndtools/bnd
@@ -31,39 +33,195 @@ env:
   WATCHED_PATHS: biz.aQute.bnd.lsp org.bndtools.jdtls.adapter
 
 jobs:
-  watch:
-    name: Detect new bnd commits and start pre-release
+  detect:
+    name: Detect new bnd commits and releases
     runs-on: ubuntu-24.04
+    outputs:
+      snapshot_changed: ${{ steps.detect.outputs.snapshot_changed }}
+      release_changed: ${{ steps.detect.outputs.release_changed }}
+      sha: ${{ steps.detect.outputs.sha }}
+      tag: ${{ steps.detect.outputs.tag }}
+      summary: ${{ steps.detect.outputs.summary }}
     steps:
-      - name: Compare bnd master with the last CI run
+      - uses: actions/checkout@v6
+
+      - name: Compare the pins with bnd
+        id: detect
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           head=$(gh api "repos/$BND_REPO/commits/$BND_BRANCH" --jq .sha)
-
-          # Every successful push or dispatch run of ci.yml on the default branch publishes a pre-release
-          # built from bnd master, so its start time marks the bnd state that is already shipped.
-          since=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=$DEFAULT_BRANCH&status=success&per_page=30" \
-            --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")][0].created_at // empty')
-          echo "last pre-release CI run: ${since:-none}"
-
-          changed=false
+          echo "sha=$head" >> "$GITHUB_OUTPUT"
           : > summary.txt
-          for project in $WATCHED_PATHS; do
-            gh api "repos/$BND_REPO/commits?sha=$BND_BRANCH&path=$project${since:+&since=$since}&per_page=30" \
-              --jq '.[] | "- [`\(.sha[0:10])`](\(.html_url)) \(.commit.message | split("\n")[0])"' > "commits-$project.txt"
-            if [ -s "commits-$project.txt" ]; then
-              changed=true
-              { echo "**$project**"; cat "commits-$project.txt"; echo; } >> summary.txt
-            fi
-          done
-          if [ "$FORCE" = "true" ]; then changed=true; fi
 
-          { echo "### bnd master watchdog"; echo "master: \`$head\`; new commits: $changed"; echo; cat summary.txt; } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$changed" = "true" ]; then
-            gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH"
-            echo "Started ci.yml on $DEFAULT_BRANCH for bnd $head."
+          # Snapshot: LSP projects changed on master since the build time of the pinned JARs
+          # (the Bundle-Version qualifier is yyyyMMddHHmm, UTC).
+          snapshot=false
+          pinned_sha=$(node -p "require('./server/bundled-jars.json').snapshot.jars['biz.aQute.bnd.lsp.jar']['Git-SHA'] || ''")
+          if [ "$pinned_sha" != "$head" ]; then
+            for key in biz.aQute.bnd.lsp.jar jdtls/org.bndtools.jdtls.adapter.jar; do
+              qualifier=$(node -p "require('./server/bundled-jars.json').snapshot.jars['$key']['Bundle-Version'].split('.').pop()")
+              since=$(printf '%s' "$qualifier" | sed -E 's/^(....)(..)(..)(..)(..)$/\1-\2-\3T\4:\5:00Z/')
+              project=${key##*/}; project=${project%.jar}
+              gh api "repos/$BND_REPO/commits?sha=$BND_BRANCH&path=$project&since=$since&per_page=30" \
+                --jq '.[] | "- [`\(.sha[0:10])`](\(.html_url)) \(.commit.message | split("\n")[0])"' > "commits-$project.txt"
+              if [ -s "commits-$project.txt" ]; then
+                snapshot=true
+                { echo "**$project**"; cat "commits-$project.txt"; echo; } >> summary.txt
+              fi
+            done
           fi
+          if [ "$FORCE" = "true" ]; then snapshot=true; fi
+
+          # Release: the latest stable bnd release, once it contains the language server.
+          release=false
+          tag=$(gh api "repos/$BND_REPO/releases/latest" --jq .tag_name)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          pinned_ref=$(node -p "require('./server/bundled-jars.json').branch")
+          if [ "$pinned_ref" != "$tag" ]; then
+            if gh api "repos/$BND_REPO/contents/biz.aQute.bnd.lsp?ref=$tag" --silent 2>/dev/null \
+              && gh api "repos/$BND_REPO/contents/org.bndtools.jdtls.adapter?ref=$tag" --silent 2>/dev/null; then
+              release=true
+              echo "**release $tag** replaces \`$pinned_ref\`" >> summary.txt
+            else
+              echo "::notice::bnd release $tag does not contain the language server yet; the release pin stays on $pinned_ref."
+            fi
+          fi
+
+          echo "snapshot_changed=$snapshot" >> "$GITHUB_OUTPUT"
+          echo "release_changed=$release" >> "$GITHUB_OUTPUT"
+          {
+            echo "summary<<EOF"
+            cat summary.txt
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          { echo "### bnd watchdog"; echo "master \`$head\` (snapshot changed: $snapshot); latest release \`$tag\` (release changed: $release)"; echo; cat summary.txt; } >> "$GITHUB_STEP_SUMMARY"
+
+  sync:
+    name: Rebuild pinned JARs and open PR
+    needs: detect
+    if: needs.detect.outputs.snapshot_changed == 'true' || needs.detect.outputs.release_changed == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.BND_SYNC_TOKEN || github.token }}
+      SHA: ${{ needs.detect.outputs.sha }}
+      TAG: ${{ needs.detect.outputs.tag }}
+      SNAPSHOT: ${{ needs.detect.outputs.snapshot_changed }}
+      RELEASE: ${{ needs.detect.outputs.release_changed }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Skip when a PR for these bnd versions exists
+        id: existing
+        run: |
+          key="${SHA:0:10}"
+          [ "$RELEASE" = "true" ] && key="$key-$TAG"
+          echo "branch=bnd-sync/$key" >> "$GITHUB_OUTPUT"
+          if [ -n "$(gh pr list --state all --head "bnd-sync/$key" --json number --jq '.[].number')" ]; then
+            echo "::notice::A sync PR for $key already exists."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out bnd master
+        if: steps.existing.outputs.skip != 'true' && env.SNAPSHOT == 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.BND_REPO }}
+          ref: ${{ env.SHA }}
+          path: bnd-snapshot
+
+      - name: Check out the bnd release
+        if: steps.existing.outputs.skip != 'true' && env.RELEASE == 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.BND_REPO }}
+          ref: ${{ env.TAG }}
+          path: bnd-release
+
+      - name: Set up Java 21
+        if: steps.existing.outputs.skip != 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Node.js
+        if: steps.existing.outputs.skip != 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Build the JARs and update the pins
+        if: steps.existing.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          npm ci
+          for channel in snapshot release; do
+            [ -d "bnd-$channel" ] || continue
+            (
+              cd "bnd-$channel"
+              # The LSP targets Java 17; a missing prefs file would build it for Java 21.
+              mkdir -p biz.aQute.bnd.lsp/.settings
+              [ -f biz.aQute.bnd.lsp/.settings/org.eclipse.jdt.core.prefs ] || cp cnf/.settings/org.eclipse.jdt.core.prefs biz.aQute.bnd.lsp/.settings/
+              ./gradlew --no-daemon :biz.aQute.bnd.lsp:build :org.bndtools.jdtls.adapter:jar
+            )
+            node scripts/bundledJars.mjs update --channel "$channel" --workspace "bnd-$channel"
+            rm -rf "bnd-$channel"
+          done
+          node scripts/bundledJars.mjs verify
+
+          # Java 21 proves the JARs start; the CI build runs the full suite on Java 17.
+          for jar in server/biz.aQute.bnd.lsp.jar server/snapshot/biz.aQute.bnd.lsp.jar; do
+            timeout 20 java -jar "$jar" < /dev/null > smoke.log 2>&1 || true
+            grep -q "Starting bnd Language Server on stdio" smoke.log
+          done
+          rm smoke.log
+
+      - name: Bump version and changelog
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          SUMMARY: ${{ needs.detect.outputs.summary }}
+        run: |
+          npm version patch --no-git-tag-version
+          version=$(node -p "require('./package.json').version")
+          node - "$version" <<'JS'
+          const fs = require('fs');
+          const [, , version] = process.argv;
+          const parts = [];
+          if (process.env.SNAPSHOT === 'true') parts.push(`snapshot channel rebuilt from bnd \`master\` (\`${process.env.SHA.slice(0, 10)}\`)`);
+          if (process.env.RELEASE === 'true') parts.push(`release channel moved to bnd ${process.env.TAG}`);
+          const entry = `## ${version} (Unreleased)\n\n### Changed\n- Bundled language server: ${parts.join('; ')}. See \`server/bundled-jars.json\`.\n\n`;
+          const text = fs.readFileSync('CHANGELOG.md', 'utf8');
+          fs.writeFileSync('CHANGELOG.md', text.replace('# Changelog\n\n', '# Changelog\n\n' + entry));
+          JS
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Push branch and open PR
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          BRANCH: ${{ steps.existing.outputs.branch }}
+          SUMMARY: ${{ needs.detect.outputs.summary }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A
+          git commit -m "chore: sync pinned bnd language server (${SHA:0:10})"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
+          {
+            echo "Automated update of the pinned language server channels, version bumped to $VERSION."
+            echo
+            [ "$SNAPSHOT" = "true" ] && echo "- snapshot: \`biz.aQute.bnd.lsp\` and \`org.bndtools.jdtls.adapter\` rebuilt from [\`${SHA:0:10}\`](https://github.com/$BND_REPO/commit/$SHA) (default of pre-releases)"
+            [ "$RELEASE" = "true" ] && echo "- release: bnd $TAG (default of releases)"
+            echo
+            echo "$SUMMARY"
+            echo
+            echo "Merging into the default branch publishes a Marketplace pre-release via CI."
+            echo "Review the changelog and the user documentation for new language server features first."
+          } > pr-body.md
+          gh pr create --base "${{ github.event.repository.default_branch }}" --head "$BRANCH" \
+            --title "Sync pinned bnd language server (${SHA:0:10})" --body-file pr-body.md

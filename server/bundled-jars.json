@@ -19,5 +19,28 @@
       "Git-SHA": "4abcec1a993100d63053893db69c68768d90e0ef",
       "Git-Descriptor": "7.6.0.DEV-92-g4abcec1a9"
     }
+  },
+  "snapshot": {
+    "repository": "https://github.com/peterkir/bnd.git",
+    "branch": "bug-lsp-xml-entity-limits",
+    "updated": "2026-12-03",
+    "jars": {
+      "biz.aQute.bnd.lsp.jar": {
+        "sha256": "6243b03a6da3c68e36208112d28b3ef3cd0d044d8463265b83c4eec76fc6bac5",
+        "size": 13161142,
+        "Bundle-SymbolicName": "biz.aQute.bnd.lsp",
+        "Bundle-Version": "7.6.0.202612030840",
+        "Git-SHA": "dc4c481e923e9e108e046c0fd5daf5bdb5ad72cc",
+        "Git-Descriptor": "7.6.0.DEV-125-gdc4c481e9"
+      },
+      "jdtls/org.bndtools.jdtls.adapter.jar": {
+        "sha256": "0f60bb46c4e0446c5138cf02bad254ee4c56592fbc991b1981a643b204417712",
+        "size": 4605626,
+        "Bundle-SymbolicName": "org.bndtools.jdtls.adapter;singleton:=true",
+        "Bundle-Version": "7.6.0.202611201211",
+        "Git-SHA": "4abcec1a993100d63053893db69c68768d90e0ef",
+        "Git-Descriptor": "7.6.0.DEV-92-g4abcec1a9"
+      }
+    }
   }
 }

@@ -2,7 +2,7 @@
   "name": "bnd",
   "displayName": "OSGi with bnd/bndtools",
   "description": "Language support for bnd and bndrun files — editor intelligence, bnd CLI, repository browsing, and OSGi resolution analysis",
-  "version": "0.33.2",
+  "version": "0.34.0",
   "license": "EPL-2.0",
   "publisher": "klibio",
   "icon": "media/swirl-128.png",
@@ -896,6 +896,22 @@
           "scope": "machine",
           "description": "Source of the bnd Language Server JAR. Downloads are cached in the extension's global storage and run in the background; until available, the bundled JAR is used. Use 'bnd: Select Language Server JAR...' to choose."
         },
+        "bnd.server.bundledChannel": {
+          "type": "string",
+          "enum": [
+            "default",
+            "release",
+            "snapshot"
+          ],
+          "enumDescriptions": [
+            "The channel this extension build defaults to: bnd master snapshot in pre-releases, the pinned bnd release in releases.",
+            "The language server of the pinned latest bnd release.",
+            "The language server built from bnd master (pinned snapshot)."
+          ],
+          "default": "default",
+          "scope": "machine",
+          "description": "Which of the two language server JARs shipped with the extension the 'bundled' source of bnd.server.jarSource uses. The JDT LS adapter always follows the channel of the extension build."
+        },
         "bnd.server.jarVersion": {
           "type": "string",
           "default": "latest",
@@ -961,21 +977,33 @@
         },
         "bnd.wizard.templateIndexes": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"
+          ],
           "description": "Legacy fragment template index URLs; fallback only when the fragment catalog has not been explicitly configured.",
           "deprecationMessage": "Use bnd.wizard.workspaceTemplateIndexes and bnd.wizard.fragmentTemplateIndexes instead."
         },
         "bnd.wizard.workspaceTemplateIndexes": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["https://github.com/bndtools/bndtools.workspace.min"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "https://github.com/bndtools/bndtools.workspace.min"
+          ],
           "description": "Workspace template locations for Create New Workspace From Template: GitHub repository URLs, ZIP archives, or .bnd workspace catalogs. This is separate from fragment indexes. Only configure trusted sources."
         },
         "bnd.wizard.fragmentTemplateIndexes": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"
+          ],
           "description": "HTTP(S) or file template index URLs for Add Fragment to (New) Workspace. Only configure trusted sources."
         },
         "bnd.launch.codeLens": {

@@ -1,13 +1,19 @@
 #!/usr/bin/env node
 // Maintains the bundled Java JARs in server/ and their provenance lock file server/bundled-jars.json.
 //
-//   node scripts/bundledJars.mjs update [--workspace <dir>]   copy freshly built JARs from the bnd source checkout
-//                                                             and rewrite the lock file
-//   node scripts/bundledJars.mjs lock   [--workspace <dir>]   rewrite the lock file for the JARs already in server/
+//   node scripts/bundledJars.mjs update [--channel release|snapshot] [--workspace <dir>]
+//                                     copy freshly built JARs from the bnd source checkout and rewrite the lock file
+//   node scripts/bundledJars.mjs lock   [--channel release|snapshot] [--workspace <dir>]
+//                                     rewrite the lock file for the JARs already in the channel folder
 //   node scripts/bundledJars.mjs verify                       fail when a JAR does not match the lock file
 //   node scripts/bundledJars.mjs notes                        print the provenance as Markdown (release notes)
+//   node scripts/bundledJars.mjs channel release|snapshot     package-time only: make the channel the extension default
 //
-// The JARs are not published to a Maven repository; the lock file records the source repository, branch,
+// Two channels are shipped: `release` (server/, the pinned latest bnd release) and `snapshot`
+// (server/snapshot/, the pinned bnd master build). The lock file keeps the release entry at the top level
+// (repository, branch, updated, jars) and the snapshot entry under `snapshot`. `--channel` defaults to release.
+//
+// The JARs are not published to a Maven repository; the lock file records the source repository, branch or tag,
 // the commit and Bundle-Version from the JAR manifest, and the SHA-256 of the committed file.
 //
 // Environment:
@@ -25,7 +31,9 @@ const serverDir = path.join(repoRoot, 'server');
 const lockName = 'server/bundled-jars.json';
 const lockFile = path.join(repoRoot, lockName);
 
-// Lock key (relative to server/) -> build output in the bnd workspace.
+const channels = { release: serverDir, snapshot: path.join(serverDir, 'snapshot') };
+
+// Lock key (relative to the channel folder) -> build output in the bnd workspace.
 const jars = {
     'biz.aQute.bnd.lsp.jar': 'biz.aQute.bnd.lsp/generated/biz.aQute.bnd.lsp.jar',
     'jdtls/org.bndtools.jdtls.adapter.jar': 'org.bndtools.jdtls.adapter/generated/org.bndtools.jdtls.adapter.jar',
@@ -34,6 +42,7 @@ const manifestHeaders = ['Bundle-SymbolicName', 'Bundle-Version', 'Git-SHA', 'Gi
 
 const [command, ...rest] = process.argv.slice(2);
 const option = name => { const index = rest.indexOf(name); return index >= 0 ? rest[index + 1] : undefined; };
+const channelName = option('--channel') ?? 'release';
 
 function fail(message) {
     console.error(`bundledJars: ${message}`);
@@ -116,42 +125,69 @@ function readLock() {
     return JSON.parse(fs.readFileSync(lockFile, 'utf8'));
 }
 
-function writeLock(workspace) {
-    const lock = {
+function channelDir(channel) {
+    if (!channels[channel]) fail(`unknown channel "${channel}"; use release or snapshot`);
+    return channels[channel];
+}
+
+const entryOf = (lock, channel) => (channel === 'release' ? lock : lock.snapshot);
+
+/** Describes where a channel's JARs come from: the branch, or the tag when the checkout is detached on one. */
+function sourceRef(workspace) {
+    const branch = git(workspace, 'branch', '--show-current');
+    if (branch) return branch;
+    try {
+        return git(workspace, 'describe', '--tags', '--exact-match', 'HEAD');
+    } catch {
+        return git(workspace, 'rev-parse', 'HEAD');
+    }
+}
+
+function writeLock(workspace, channel) {
+    const previous = fs.existsSync(lockFile) ? JSON.parse(fs.readFileSync(lockFile, 'utf8')) : {};
+    const entry = {
         repository: git(workspace, 'remote', 'get-url', 'origin'),
-        branch: git(workspace, 'branch', '--show-current'),
+        branch: sourceRef(workspace),
         updated: new Date().toISOString().slice(0, 10),
         jars: {},
     };
     for (const key of Object.keys(jars)) {
-        lock.jars[key] = describe(path.join(serverDir, key));
+        entry.jars[key] = describe(path.join(channelDir(channel), key));
     }
+    const lock = channel === 'release' ? { ...entry, ...(previous.snapshot ? { snapshot: previous.snapshot } : {}) } : { ...previous, snapshot: entry };
     fs.writeFileSync(lockFile, JSON.stringify(lock, null, 2) + '\n');
-    console.log(`wrote ${lockName}`);
+    console.log(`wrote ${lockName} (${channel})`);
 }
 
 function update() {
     const workspace = workspaceDir();
+    const dir = channelDir(channelName);
     for (const [key, source] of Object.entries(jars)) {
         const from = path.join(workspace, source);
         if (!fs.existsSync(from)) fail(`${from} missing; build it first (./gradlew :${source.split('/')[0]}:jar)`);
-        fs.copyFileSync(from, path.join(serverDir, key));
+        fs.mkdirSync(path.dirname(path.join(dir, key)), { recursive: true });
+        fs.copyFileSync(from, path.join(dir, key));
         console.log(`copied ${source}`);
     }
-    writeLock(workspace);
+    writeLock(workspace, channelName);
 }
 
 function verify() {
     const lock = readLock();
     const problems = [];
-    for (const key of Object.keys(jars)) {
-        const expected = lock.jars?.[key];
-        const file = path.join(serverDir, key);
-        if (!expected) { problems.push(`${key}: not in lock file`); continue; }
-        if (!fs.existsSync(file)) { problems.push(`${key}: file missing`); continue; }
-        const actual = describe(file);
-        for (const field of Object.keys(expected)) {
-            if (actual[field] !== expected[field]) problems.push(`${key}: ${field} is ${actual[field]}, lock says ${expected[field]}`);
+    for (const channel of Object.keys(channels)) {
+        const entry = entryOf(lock, channel);
+        if (!entry) { problems.push(`${channel}: channel not in lock file`); continue; }
+        for (const key of Object.keys(jars)) {
+            const expected = entry.jars?.[key];
+            const file = path.join(channels[channel], key);
+            const label = `${channel}/${key}`;
+            if (!expected) { problems.push(`${label}: not in lock file`); continue; }
+            if (!fs.existsSync(file)) { problems.push(`${label}: file missing`); continue; }
+            const actual = describe(file);
+            for (const field of Object.keys(expected)) {
+                if (actual[field] !== expected[field]) problems.push(`${label}: ${field} is ${actual[field]}, lock says ${expected[field]}`);
+            }
         }
     }
     if (problems.length) fail(`bundled JARs do not match ${lockName}; run "npm run server:lock" after an intentional update\n  ${problems.join('\n  ')}`);
@@ -160,24 +196,43 @@ function verify() {
 
 function notes() {
     const lock = readLock();
-    const web = lock.repository.replace(/\.git$/, '');
-    const lines = ['## Bundled language server', '', `Built from ${web} (branch \`${lock.branch}\`):`, ''];
-    for (const [key, entry] of Object.entries(lock.jars)) {
-        const commit = entry['Git-SHA'] ? `[\`${entry['Git-SHA'].slice(0, 10)}\`](${web}/commit/${entry['Git-SHA']})` : 'unknown commit';
-        const bsn = (entry['Bundle-SymbolicName'] ?? key).split(';')[0];
-        lines.push(`- \`${key}\` — ${bsn} ${entry['Bundle-Version'] ?? ''}, commit ${commit}, SHA-256 \`${entry.sha256}\``);
+    const lines = ['## Bundled language server', ''];
+    for (const channel of Object.keys(channels)) {
+        const entry = entryOf(lock, channel);
+        if (!entry) continue;
+        const web = entry.repository.replace(/\.git$/, '');
+        const title = channel === 'release' ? 'Release channel (default of releases)' : 'Snapshot channel (default of pre-releases)';
+        lines.push(`### ${title}`, '', `Built from ${web} (\`${entry.branch}\`):`, '');
+        for (const [key, jar] of Object.entries(entry.jars)) {
+            const commit = jar['Git-SHA'] ? `[\`${jar['Git-SHA'].slice(0, 10)}\`](${web}/commit/${jar['Git-SHA']})` : 'unknown commit';
+            const bsn = (jar['Bundle-SymbolicName'] ?? key).split(';')[0];
+            lines.push(`- \`${key}\` — ${bsn} ${jar['Bundle-Version'] ?? ''}, commit ${commit}, SHA-256 \`${jar.sha256}\``);
+        }
+        lines.push('');
     }
     console.log(lines.join('\n'));
 }
 
+/** Package time only: the JDT LS adapter is a static contribution, so it follows the default channel. */
+function setDefaultChannel(channel) {
+    const dir = channelDir(channel);
+    if (channel !== 'release') {
+        for (const key of Object.keys(jars).filter(key => key.includes('/'))) {
+            fs.copyFileSync(path.join(dir, key), path.join(serverDir, key));
+        }
+    }
+    fs.writeFileSync(path.join(serverDir, 'channel.json'), JSON.stringify({ defaultChannel: channel }) + '\n');
+    console.log(`default language server channel: ${channel}`);
+}
 try {
     switch (command) {
         case 'update': update(); break;
-        case 'lock': writeLock(workspaceDir()); break;
+        case 'lock': writeLock(workspaceDir(), channelName); break;
         case 'verify': verify(); break;
         case 'notes': notes(); break;
+        case 'channel': setDefaultChannel(rest[0]); break;
         default:
-            console.error('usage: node scripts/bundledJars.mjs update|lock [--workspace <dir>] | verify | notes');
+            console.error('usage: node scripts/bundledJars.mjs update|lock [--channel release|snapshot] [--workspace <dir>] | verify | notes | channel release|snapshot');
             process.exit(2);
     }
 } catch (error) {

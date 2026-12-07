@@ -42,6 +42,26 @@ suite('Language server JAR resolution', () => {
         assert.strictEqual(resolved.pending, undefined);
     });
 
+    test('bundled channel follows server/channel.json and bnd.server.bundledChannel overrides it', () => {
+        const snapshot = path.join(tmp, 'ext', 'server', 'snapshot', 'biz.aQute.bnd.lsp.jar');
+        fs.mkdirSync(path.join(tmp, 'ext', 'server'), { recursive: true });
+        fs.writeFileSync(path.join(tmp, 'ext', 'server', 'channel.json'), '{"defaultChannel":"snapshot"}');
+        const byDefault = resolveServerJar(context, config({}), () => assert.fail('no warning expected'));
+        assert.strictEqual(byDefault.path, snapshot);
+        assert.strictEqual(byDefault.origin, 'bundled snapshot');
+        assert.strictEqual(resolveServerJar(context, config({ 'server.bundledChannel': 'release' }), () => undefined).path, bundled);
+        assert.strictEqual(resolveServerJar(context, config({ 'server.bundledChannel': 'default' }), () => undefined).path, snapshot);
+
+        fs.writeFileSync(path.join(tmp, 'ext', 'server', 'channel.json'), 'not json');
+        assert.strictEqual(resolveServerJar(context, config({}), () => undefined).path, bundled);
+    });
+
+    test('a remote JAR that is not cached yet falls back to the bundled JAR of the channel', () => {
+        const resolved = resolveServerJar(context, config({ 'server.jarSource': 'release', 'server.bundledChannel': 'snapshot' }), () => undefined);
+        assert.strictEqual(resolved.path, path.join(tmp, 'ext', 'server', 'snapshot', 'biz.aQute.bnd.lsp.jar'));
+        assert.match(resolved.origin, /^bundled snapshot/);
+    });
+
     test('bnd.server.jar wins when it exists', () => {
         const local = path.join(tmp, 'generated', 'biz.aQute.bnd.lsp.jar');
         fs.mkdirSync(path.dirname(local), { recursive: true });

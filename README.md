@@ -406,7 +406,8 @@ Run **bnd: Select Language Server JAR...** to choose the JAR used in `java` mode
 
 | Choice | Settings written (User) | Source |
 |---|---|---|
-| Bundled | `bnd.server.jarSource: bundled` | `server/biz.aQute.bnd.lsp.jar` shipped with the extension |
+| Bundled: bnd release | `jarSource: bundled`, `bundledChannel: release` | `server/biz.aQute.bnd.lsp.jar`, the pinned latest bnd release, default of releases |
+| Bundled: bnd master snapshot | `jarSource: bundled`, `bundledChannel: snapshot` | `server/snapshot/biz.aQute.bnd.lsp.jar`, the pinned bnd master build, default of pre-releases |
 | Release | `jarSource: release`, `jarVersion` | `biz.aQute.bnd:biz.aQute.bnd.lsp` from `bnd.cli.mavenRepository` (Maven Central), verified against `.sha1` |
 | Snapshot | `jarSource: snapshot`, `jarVersion` | `bnd.cli.snapshotRepository` (bndtools Artifactory), verified against `.sha1` |
 | Custom URL | `jarSource: url`, `jarUrl`, optional `jarSha256` | Any https URL |

@@ -1,9 +1,13 @@
 # Changelog
 
-## 0.33.2 (Unreleased)
+## 0.34.0 (Unreleased)
 
 ### Added
-- Marketplace pre-releases bundle a language server built from the current `bndtools/bnd` `master`; releases keep the pinned JARs. The workflow `bnd-watchdog.yml` starts a new pre-release when bnd master has new language server commits.
+- The extension ships two pinned language server channels: the **bnd master snapshot** (`server/snapshot/`) and the **latest bnd release** (`server/`). Marketplace pre-releases default to the snapshot, releases default to the release channel. Switch with **bnd: Select Language Server JAR...** (**Bundled: bnd release** / **Bundled: bnd master snapshot**) or the new setting `bnd.server.bundledChannel` (`default`, `release`, `snapshot`). The JDT LS adapter always follows the channel of the extension build.
+- The workflow `bnd-watchdog.yml` watches `bndtools/bnd` `master` and the latest bnd release and opens a PR that rebuilds and re-pins the channels; merging it publishes a new pre-release. The release channel only moves once a stable bnd release contains `biz.aQute.bnd.lsp` (none does yet).
+- `server/bundled-jars.json` records both channels (`snapshot` entry next to the release entry); `npm run server:update -- --channel snapshot` updates one channel.
+
+## 0.33.2 (Unreleased)
 
 ### Fixed
 - Launching a `.bndrun` or `bnd.bnd` file with `-runee` (including `-runee` inherited via `-include`) used the language server's own JVM instead of a matching configured Java runtime on macOS and Linux, because bnd's `ProjectLauncher.getJavaExecutable("java")` returns `<java.home>/bin/java` as the default. The client now treats a `javaExecutable` matching the language server's JVM as the default and resolves `-runee` against `java.configuration.runtimes` (then `bnd.cli.javaExecutable`, `JAVA_HOME`, and `PATH`). A server started with a bare `java` command (`bnd.server.javaExecutable: "java"` or the `PATH` fallback) is identified through the `java.home` the JVM reports, so this also works for it.

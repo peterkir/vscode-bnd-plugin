@@ -72,7 +72,8 @@ Run **bnd: Select Language Server JAR...** to choose the JAR used in `java` mode
 
 | Choice | Settings written | Source |
 |---|---|---|
-| Bundled | `bnd.server.jarSource: bundled` | The JAR shipped with the extension. |
+| Bundled: bnd release | `jarSource: bundled`, `bundledChannel: release` | The pinned latest bnd release shipped with the extension. |
+| Bundled: bnd master snapshot | `jarSource: bundled`, `bundledChannel: snapshot` | The pinned bnd master build shipped with the extension. |
 | Release | `jarSource: release`, `jarVersion` | `biz.aQute.bnd:biz.aQute.bnd.lsp` from `bnd.cli.mavenRepository`, verified against its `.sha1`. |
 | Snapshot | `jarSource: snapshot`, `jarVersion` | `bnd.cli.snapshotRepository`, verified against its `.sha1`. |
 | Custom URL | `jarSource: url`, `jarUrl`, optional `jarSha256` | Any https URL. |
@@ -86,7 +87,11 @@ Notes:
 - `jarSource`, `jarVersion`, `jarUrl`, and `jarSha256` are machine-scoped, so a workspace cannot redirect the server to a different JAR.
 - `biz.aQute.bnd.lsp` is not yet published to Maven Central or the bndtools snapshot repository. Until then use **Bundled**, **Custom URL**, or **Local file**.
 
-The bundled server and the JDT LS adapter are built from bnd 7.6.0 development sources. The exact source commit, versions, and checksums are listed in [`server/bundled-jars.json`]({{ site.repository_url }}/blob/main/server/bundled-jars.json).
+### Bundled channels
+
+The extension ships two language server JARs: a **snapshot** built from bnd `master` and the **release** of the latest stable bnd. The default of `bnd.server.bundledChannel` (`default`) is the snapshot in Marketplace pre-releases and the release channel in releases; set it to `release` or `snapshot`, or pick **Bundled: ...** in the command above, to switch (restart the language server afterwards). The JDT LS adapter for Java is a static part of the extension and always belongs to the channel of the installed build. Until a stable bnd release contains `biz.aQute.bnd.lsp`, the release channel is the last reviewed build from bnd development sources.
+
+The bundled servers and JDT LS adapters are built from bnd 7.6.0 development sources. The exact source commit, versions, and checksums are listed in [`server/bundled-jars.json`]({{ site.repository_url }}/blob/main/server/bundled-jars.json).
 
 ## Automatic build
 

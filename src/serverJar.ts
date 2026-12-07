@@ -49,8 +49,28 @@ function log(message: string): void {
     outputChannel?.appendLine(`[server jar] ${message}`);
 }
 
-export function bundledServerJarPath(context: StorageContext): string {
-    return context.asAbsolutePath(path.join('server', 'biz.aQute.bnd.lsp.jar'));
+export type BundledChannel = 'release' | 'snapshot';
+
+/**
+ * Channel the extension build defaults to, from server/channel.json. Only the pre-release job of ci.yml
+ * writes it (`snapshot`); a missing or unreadable file means `release`.
+ */
+export function defaultBundledChannel(context: Pick<vscode.ExtensionContext, 'asAbsolutePath'>): BundledChannel {
+    try {
+        const parsed = JSON.parse(fs.readFileSync(context.asAbsolutePath(path.join('server', 'channel.json')), 'utf8'));
+        return parsed?.defaultChannel === 'snapshot' ? 'snapshot' : 'release';
+    } catch {
+        return 'release';
+    }
+}
+
+export function bundledChannel(context: Pick<vscode.ExtensionContext, 'asAbsolutePath'>, config: ConfigReader): BundledChannel {
+    const configured = config.get<string>('server.bundledChannel', 'default');
+    return configured === 'release' || configured === 'snapshot' ? configured : defaultBundledChannel(context);
+}
+
+export function bundledServerJarPath(context: StorageContext, channel: BundledChannel = 'release'): string {
+    return context.asAbsolutePath(path.join('server', ...(channel === 'snapshot' ? ['snapshot'] : []), 'biz.aQute.bnd.lsp.jar'));
 }
 
 export function readServerJarSettings(config: ConfigReader): ServerJarSettings {
@@ -135,16 +155,17 @@ export function resolveServerJar(
         warn(`bnd.server.jar points to a missing file: ${jarPath}. Using bnd.server.jarSource instead.`);
     }
 
-    const bundled = bundledServerJarPath(context);
+    const channel = bundledChannel(context, config);
+    const bundled = bundledServerJarPath(context, channel);
     const settings = readServerJarSettings(config);
     if (settings.source === 'bundled') {
-        return { path: bundled, origin: 'bundled', isLocalBuild: false };
+        return { path: bundled, origin: `bundled ${channel}`, isLocalBuild: false };
     }
     if (settings.source === 'url') {
         const invalid = validateCustomJarUrl(settings.url);
         if (invalid) {
             warn(`bnd.server.jarUrl is invalid (${invalid}). Using the bundled language server JAR.`);
-            return { path: bundled, origin: 'bundled (invalid bnd.server.jarUrl)', isLocalBuild: false };
+            return { path: bundled, origin: `bundled ${channel} (invalid bnd.server.jarUrl)`, isLocalBuild: false };
         }
     }
 
@@ -154,7 +175,7 @@ export function resolveServerJar(
     }
     return {
         path: bundled,
-        origin: `bundled (${settings.source} JAR not downloaded yet)`,
+        origin: `bundled ${channel} (${settings.source} JAR not downloaded yet)`,
         isLocalBuild: false,
         pending: settings,
     };
@@ -255,10 +276,14 @@ export async function refreshServerJar(
 
 // ─── Command ──────────────────────────────────────────────────────────────────
 
-async function promptSettings(): Promise<ServerJarSettings | 'local' | undefined> {
+async function promptSettings(
+    defaultChannel: BundledChannel,
+): Promise<ServerJarSettings | { bundled: BundledChannel } | 'local' | undefined> {
+    const tag = (channel: BundledChannel) => (channel === defaultChannel ? ' (default of this extension)' : '');
     const choice = await vscode.window.showQuickPick(
         [
-            { label: 'Bundled', description: 'JAR shipped with the extension', source: 'bundled' as const },
+            { label: 'Bundled: bnd release', description: `Pinned latest bnd release shipped with the extension${tag('release')}`, source: 'bundled-release' as const },
+            { label: 'Bundled: bnd master snapshot', description: `Pinned bnd master build shipped with the extension${tag('snapshot')}`, source: 'bundled-snapshot' as const },
             { label: 'Release', description: 'Maven Central', source: 'release' as const },
             { label: 'Snapshot', description: 'bndtools Artifactory', source: 'snapshot' as const },
             { label: 'Custom URL...', description: 'Download a JAR from an https URL', source: 'url' as const },
@@ -272,8 +297,10 @@ async function promptSettings(): Promise<ServerJarSettings | 'local' | undefined
     switch (choice.source) {
         case 'local':
             return 'local';
-        case 'bundled':
-            return empty;
+        case 'bundled-release':
+            return { bundled: 'release' };
+        case 'bundled-snapshot':
+            return { bundled: 'snapshot' };
         case 'release':
         case 'snapshot': {
             const options = { artifact: BND_LSP_ARTIFACT, title: SELECT_TITLE, offerTrackLatest: true };
@@ -303,12 +330,15 @@ async function promptSettings(): Promise<ServerJarSettings | 'local' | undefined
     }
 }
 
-async function writeSettings(settings: ServerJarSettings): Promise<void> {
+async function writeSettings(settings: ServerJarSettings, channel: BundledChannel | undefined): Promise<void> {
     const config = vscode.workspace.getConfiguration('bnd');
     const global = vscode.ConfigurationTarget.Global;
     await config.update('server.jar', undefined, global);
     await config.update('server.jarSource', settings.source === 'bundled' ? undefined : settings.source, global);
     await config.update('server.jarVersion', settings.version === TRACK_LATEST ? undefined : settings.version, global);
+    if (channel) {
+        await config.update('server.bundledChannel', channel, global);
+    }
     await config.update('server.jarUrl', settings.url || undefined, global);
     await config.update('server.jarSha256', settings.sha256 || undefined, global);
 }
@@ -325,8 +355,12 @@ function warnWorkspaceOverride(): void {
 
 export async function cmdSelectServerJar(context: vscode.ExtensionContext): Promise<void> {
     try {
-        const settings = await promptSettings();
-        if (!settings) { return; }
+        const choice = await promptSettings(defaultBundledChannel(context));
+        if (!choice) { return; }
+        const channel = typeof choice === 'object' && 'bundled' in choice ? choice.bundled : undefined;
+        const settings: ServerJarSettings | 'local' = channel
+            ? { source: 'bundled', version: TRACK_LATEST, url: '', sha256: '' }
+            : choice as ServerJarSettings | 'local';
 
         if (settings === 'local') {
             const picked = await vscode.window.showOpenDialog({
@@ -347,7 +381,7 @@ export async function cmdSelectServerJar(context: vscode.ExtensionContext): Prom
                 () => downloadServerJar(context, settings),
             );
         }
-        await writeSettings(settings);
+        await writeSettings(settings, channel);
         warnWorkspaceOverride();
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

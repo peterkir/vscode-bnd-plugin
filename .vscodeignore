@@ -43,6 +43,7 @@ docs/**
 .github/
 scripts/
 server/bundled-jars.json
+server/snapshot/jdtls/**
 AGENTS.md
 coverage/
 .c8rc.json
