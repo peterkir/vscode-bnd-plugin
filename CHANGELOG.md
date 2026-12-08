@@ -11,7 +11,7 @@
 ### Fixed
 - Launching a `.bndrun` or `bnd.bnd` file with `-runee` (including `-runee` inherited via `-include`) used the language server's own JVM instead of a matching configured Java runtime on macOS and Linux, because bnd's `ProjectLauncher.getJavaExecutable("java")` returns `<java.home>/bin/java` as the default. The client now treats a `javaExecutable` matching the language server's JVM as the default and resolves `-runee` against `java.configuration.runtimes` (then `bnd.cli.javaExecutable`, `JAVA_HOME`, and `PATH`). A server started with a bare `java` command (`bnd.server.javaExecutable: "java"` or the `PATH` fallback) is identified through the `java.home` the JVM reports, so this also works for it.
 
-## 0.33.1 (Unreleased)
+## 0.33.1
 
 ### Fixed
 - Large OSGi and P2 repository XML indexes failed with `JAXP00010003` (`jdk.xml.maxGeneralEntitySizeLimit`) on Java 24 and later when launching or browsing repositories:
@@ -19,7 +19,7 @@
   - The bundled `biz.aQute.bnd.lsp` server also disables those three JDK XML entity size limits at startup when unset on the JVM command line (bndtools/bnd#7562).
   - If a launch still fails with a `JAXP00010003` / `jdk.xml.*` entity limit error (for example with an explicit limit or a custom server), the error notification now offers a **Disable XML Entity Limits** action that updates `bnd.server.jvmArgs` and restarts the language server.
 
-## 0.33.0 (Unreleased)
+## 0.33.0
 
 ### Added
 - Hovering an `-include` instruction, its value, or a macro in it lists the included files as links that open them in an editor; missing files are marked (bndtools/bnd#7552).
