@@ -8,6 +8,8 @@
 
 ### Added
 - Repository workflow `bnd-watchdog.yml` watches `bndtools/bnd` `master` for new language server commits, rebuilds the bundled JARs, and opens a sync PR that leads to a Marketplace pre-release once merged.
+- `scripts/bndCli.mjs` downloads the bnd CLI from the bndtools Artifactory (`snapshot`, `rc` or `release` channel). CI tests against the newest snapshot, the Release workflow against the latest release; it replaces the fixed 7.5.0 download from Maven Central.
+- The release gate (`npm run release:check`) now requires `server/bundled-jars.json` to record `bndtools/bnd` as source repository, so a release never ships language server JARs built from a fork or topic branch.
 - **Hide Eclipse Features** / **Show Eclipse Features** (eye button) in the Filter Repositories header toggles Eclipse features in the tree and in search results.
 
 ### Fixed

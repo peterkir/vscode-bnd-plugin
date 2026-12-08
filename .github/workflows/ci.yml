@@ -12,6 +12,11 @@ on:
         required: false
         type: string
         default: ""
+      bnd-channel:
+        description: "bnd CLI channel from the bndtools Artifactory: snapshot, rc or release"
+        required: false
+        type: string
+        default: "snapshot"
     outputs:
       vsix-name:
         description: "Name of the uploaded VSIX artifact"
@@ -66,12 +71,11 @@ jobs:
 
       - name: Download bnd CLI JAR
         env:
-          BND_VERSION: "7.5.0"
+          BND_CHANNEL: ${{ inputs.bnd-channel || 'snapshot' }}
         run: |
-          url="https://repo.maven.apache.org/maven2/biz/aQute/bnd/biz.aQute.bnd/${BND_VERSION}/biz.aQute.bnd-${BND_VERSION}.jar"
           jar="${RUNNER_TEMP}/biz.aQute.bnd.jar"
-          curl -fsSL -o "$jar" "$url"
-          echo "$(curl -fsSL "${url}.sha1")  ${jar}" | sha1sum -c -
+          version=$(node scripts/bndCli.mjs "$BND_CHANNEL" "$jar")
+          echo "Using bnd CLI $version ($BND_CHANNEL channel)" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "BND_CLI_JAR=${jar}" >> "$GITHUB_ENV"
 
       # The complete suite under c8; the coverage data is also what the summary and artifact below report.

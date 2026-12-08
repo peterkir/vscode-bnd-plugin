@@ -9,7 +9,8 @@
 //                                                               prerelease.json with the latest Marketplace versions
 //
 // `check` requires: tag vX.Y.Z (strict, no suffix), an annotated tag object, package.json and package-lock.json at
-// X.Y.Z, a "## X.Y.Z" section in CHANGELOG.md, X.Y.Z above every other v* tag, the bundled JAR lock intact, and on
+// X.Y.Z, a "## X.Y.Z" section in CHANGELOG.md, X.Y.Z above every other v* tag, the bundled JAR lock intact and
+// pointing at bndtools/bnd (not a fork), and on
 // the Marketplace: above the latest published release and not equal to any published version (pre-releases
 // included, because the Marketplace rejects reused version numbers).
 //
@@ -93,6 +94,12 @@ function check() {
 
     const jars = run(process.execPath, [path.join(repoRoot, 'scripts', 'bundledJars.mjs'), 'verify']);
     if (jars.status !== 0) problems.push(jars.stderr || jars.stdout);
+
+    // Releases ship language server JARs built from upstream bnd, never from a fork or a topic branch.
+    const lockRepository = readJson('server/bundled-jars.json').repository ?? '';
+    if (!/^(https:\/\/github\.com\/|git@github\.com:)bndtools\/bnd(\.git)?$/.test(lockRepository)) {
+        problems.push(`server/bundled-jars.json repository is ${lockRepository || 'missing'}, releases require bndtools/bnd; sync it with the bnd watchdog or "npm run server:update" against an upstream checkout`);
+    }
 
     if (!rest.includes('--skip-marketplace')) problems.push(...marketplaceProblems(pkg, version));
 

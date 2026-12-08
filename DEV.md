@@ -257,7 +257,7 @@ npm test
 
 If neither environment variable is set and `../bnd` does not exist, parity tests are skipped. A skipped parity test is not full validation: set an existing source checkout before signing off a code change. For this checkout layout, use `export BND_SOURCE_REPO="$(cd ../../bndtools/bnd.wt/fea-bnd-ls && pwd -W)"` in Git Bash; elsewhere use your own absolute path.
 
-CI also downloads bnd CLI 7.4.0 and sets `BND_CLI_JAR` for real CLI invocation tests. For equivalent local coverage, set `BND_CLI_JAR` to that JAR and inspect the test summary for unexpected skips; source parity alone does not prove CLI execution works. Native JDT LS testing is a separate `npm run test:jdtls` check, not part of the default CI workflow.
+CI also downloads the bnd CLI with `node scripts/bndCli.mjs <snapshot|rc|release> <file>` and sets `BND_CLI_JAR` for real CLI invocation tests. For equivalent local coverage, run the same command (on a corporate network with TLS interception set `NODE_OPTIONS=--use-system-ca`) or set `BND_CLI_JAR` to a bnd CLI built from your own bnd checkout when you test local changes. Inspect the test summary for unexpected skips; source parity alone does not prove CLI execution works. Native JDT LS testing is a separate `npm run test:jdtls` check, not part of the default CI workflow.
 
 If Windows reports that tests require no other running Code instance, close other instances or set `VSCODE_EXECUTABLE_PATH` to a separate test installation's executable. An update-in-progress or blocked test host is a blocker, not a passing test run.
 
@@ -415,7 +415,7 @@ Include test results, any blocked/skipped checks, Java JAR provenance when chang
 
 ### Step 2: Test the Remote PR Build
 
-`.github/workflows/ci.yml` runs for PRs and pushes to `main`/`master`; pushing a feature branch alone does not trigger it until a PR exists. On Ubuntu 24.04 it installs locked dependencies with Node 20, verifies the bundled JARs against `server/bundled-jars.json`, compiles TypeScript, sets up Java 17, checks out bnd source from `master`, verifies a downloaded bnd CLI 7.5.0 JAR against its SHA-1, runs `xvfb-run -a npm test`, then packages and uploads `bnd-<version>.vsix` with 30-day retention. It does not rebuild the bundled Java JARs or run the separate JDT LS integration check.
+`.github/workflows/ci.yml` runs for PRs and pushes to `main`/`master`; pushing a feature branch alone does not trigger it until a PR exists. On Ubuntu 24.04 it installs locked dependencies with Node 20, verifies the bundled JARs against `server/bundled-jars.json`, compiles TypeScript, sets up Java 17, checks out bnd source from `master`, downloads the bnd CLI from the bndtools Artifactory with `scripts/bndCli.mjs` and verifies its SHA-1 (channel `snapshot` for pushes and PRs: the newest `X.Y.Z-SNAPSHOT` build; the Release workflow passes `bnd-channel: release`, the latest bnd release; the script also resolves the newest `rc`), runs `xvfb-run -a npm test`, then packages and uploads `bnd-<version>.vsix` with 30-day retention. It does not rebuild the bundled Java JARs or run the separate JDT LS integration check.
 
 ```bash
 gh pr checks --watch
@@ -479,7 +479,7 @@ Stop if any check fails. Push only the intended tag, not `--tags`. Do not move a
 
 `.github/workflows/release.yml` triggers on every `v*` tag and runs three jobs:
 
-1. **Validate release tag** — requires the tagged commit to be an ancestor of the repository's default branch (currently `main`), then runs `node scripts/release.mjs check <tag>`: strict `vX.Y.Z` (no pre-release suffix), an annotated tag object, `package.json` and `package-lock.json` at `X.Y.Z`, a `## X.Y.Z` section in `CHANGELOG.md`, `X.Y.Z` above every other `v*` tag, the bundled JARs matching `server/bundled-jars.json`, and on the Marketplace: above the latest published release and not equal to any published version (pre-releases included, because the Marketplace never accepts a reused version number).
+1. **Validate release tag** — requires the tagged commit to be an ancestor of the repository's default branch (currently `main`), then runs `node scripts/release.mjs check <tag>`: strict `vX.Y.Z` (no pre-release suffix), an annotated tag object, `package.json` and `package-lock.json` at `X.Y.Z`, a `## X.Y.Z` section in `CHANGELOG.md`, `X.Y.Z` above every other `v*` tag, the bundled JARs matching `server/bundled-jars.json` and that lock recording `bndtools/bnd` as source repository (not a fork or topic branch), and on the Marketplace: above the latest published release and not equal to any published version (pre-releases included, because the Marketplace never accepts a reused version number).
 2. **CI** — the reusable `ci.yml` builds, tests, and packages the tagged commit exactly like a main build. The calling job needs `contents: write` because `ci.yml` also defines the `badges` job (skipped for tag events); with a lower caller permission GitHub rejects the whole run with `startup_failure`.
 3. **Publish** — downloads the VSIX artifact of that CI run, checks that it is `bnd-X.Y.Z.vsix`, creates/updates the GitHub Release with the generated notes prefixed by the bundled language server provenance (`node scripts/bundledJars.mjs notes`), attaches the VSIX and its SHA-256, then publishes the same file to publisher **`klibio`** (extension **`klibio.bnd`**) if Actions secret `VSCE_PAT` is nonempty. Configure that secret through GitHub repository settings, never in source files.
 
@@ -501,7 +501,7 @@ Manual fallback: upload the verified release VSIX through the [Marketplace Manag
 
 ### Bundled language server JARs
 
-`server/biz.aQute.bnd.lsp.jar` and `server/jdtls/org.bndtools.jdtls.adapter.jar` are committed binaries built from the bnd source checkout (`fea-bnd-ls`); they are not published to a Maven repository. `server/bundled-jars.json` records for each JAR the source repository and branch, the `Bundle-Version`, `Git-SHA`, and `Git-Descriptor` from its manifest, and its SHA-256 and size.
+`server/biz.aQute.bnd.lsp.jar` and `server/jdtls/org.bndtools.jdtls.adapter.jar` are committed binaries built from a bnd source checkout; they are not published to Artifactory or Maven Central, so the bnd watchdog rebuilds them from `bndtools/bnd` `master` for pre-releases, and releases require the lock to point at `bndtools/bnd`. A build from your own fork or local checkout is for local development only. `server/bundled-jars.json` records for each JAR the source repository and branch, the `Bundle-Version`, `Git-SHA`, and `Git-Descriptor` from its manifest, and its SHA-256 and size.
 
 ```bash
 # After ./gradlew :biz.aQute.bnd.lsp:jar :org.bndtools.jdtls.adapter:jar in the bnd checkout:
