@@ -93,7 +93,7 @@ Language server, view, and wizard commands use the prefix **bnd:**; CLI commands
 | bnd: Add Fragment to (New) Workspace... | Fragment wizard. |
 | bnd: Import Existing Workspace... | Open or add an existing workspace. |
 | bnd: Add Workspace Template URL... / Add Fragment Template URL... | Register a template source. |
-| bnd: Refresh Repositories, Filter Repositories..., Clear Repository Filter, Advanced Search..., Clear Advanced Search, Work Offline, Work Online | Repositories view toolbar actions. |
+| bnd: Refresh Repositories, Hide Eclipse Features, Show Eclipse Features, Work Offline, Work Online | Repositories view toolbar actions. Filter and Advanced Search live in the Search header above the tree. |
 | bnd: Download Repository Content, Add Bundles to Repository..., Repository Actions... | Repository node actions. |
 | bnd: Copy Bundle Symbolic Name, Copy Version, Copy as bnd Entry, Reveal JAR File, Open in bnd JAR Viewer, Show Manifest | Bundle and version node actions. |
 | bnd: Add Resource to Resolution View..., Refresh Resolution View, Clear Resolution View, Analyze in Resolution View | Resolution view actions. |

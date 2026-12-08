@@ -190,7 +190,7 @@ File-specific actions in the bnd Explorer use the selected tree item's context v
 | `bnd.repositories.fetch` | `repo`, optional `bsn`, `version` | `downloaded`, `errors[]` |
 | `bnd.workspace.offline` | optional `offline` | current `offline` state |
 
-All commands require `workspaceTrusted: true`. Manual checks: browse the sample workspace, filter, run a package search, copy an entry, drag a version into `-buildpath` and a multi-selection of bundles and features into `-runrequires`, drop a JAR on a writable repository, toggle offline, and verify the welcome text in Node mode.
+All commands require `workspaceTrusted: true`. The filter box and Advanced Search form live in `src/repositoriesSearchView.ts`, a `bnd.repositories.search` webview view stacked above the tree (a `TreeView` cannot host inputs); it posts `filter` / `search` messages and `buildAdvancedSearch` in `bndRepositories.ts` turns the form into the `namespace` and `filter` of `bnd.repositories.search`. Hiding Eclipse features is client side (`RepositoriesProvider.setShowFeatures`, context key `bnd.repositories.featuresHidden`). Manual checks: browse the sample workspace, filter as you type, open Advanced Search and run a package, a service and an Other search, toggle the features button, copy an entry, drag a version into `-buildpath` and a multi-selection of bundles and features into `-runrequires`, drop a JAR on a writable repository, toggle offline, and verify the welcome text in Node mode.
 
 ### Resolution View
 

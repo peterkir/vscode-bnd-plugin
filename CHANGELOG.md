@@ -4,16 +4,19 @@
 
 ### Changed
 - **bnd: Configure Parallel Use with Eclipse...** no longer stops when `bin`, `testbin`, or `target-dir` are already defined in `cnf/build.bnd` or `cnf/ext/*.bnd` (for example Gradle defaults). After confirmation it appends `${vscode.outputs}` to those single-line definitions; removing the separate output reverts the edit.
+- The Repositories view has a collapsed **Filter Repositories** header above the tree, modeled on the bndtools filter panel and the VS Code Search view. A magnifier button in the header title (or its expand arrow) opens Advanced Search: a **Package** / **Service** / **Other** selector with fields that depend on the selection. The text box filters bundles as you type (`*` and `?` wildcards). This replaces the **Filter Repositories...**, **Clear Repository Filter**, **Advanced Search...**, and **Clear Advanced Search** commands.
 
 ### Added
 - Repository workflow `bnd-watchdog.yml` watches `bndtools/bnd` `master` for new language server commits, rebuilds the bundled JARs, and opens a sync PR that leads to a Marketplace pre-release once merged.
 - `scripts/bndCli.mjs` downloads the bnd CLI from the bndtools Artifactory (`snapshot`, `rc` or `release` channel). CI tests against the newest snapshot, the Release workflow against the latest release; it replaces the fixed 7.5.0 download from Maven Central.
 - The release gate (`npm run release:check`) now requires `server/bundled-jars.json` to record `bndtools/bnd` as source repository, so a release never ships language server JARs built from a fork or topic branch.
+- **Hide Eclipse Features** / **Show Eclipse Features** (eye button) in the Filter Repositories header toggles Eclipse features in the tree and in search results.
 
 ### Fixed
+- The language server reloaded the workspace endlessly when it contained OSGi repositories: reloading deletes temporary `cnf/cache/index*.xml` files, and those deletions were reported back to the server as changes of the workspace. Changes below `cnf/cache` are no longer reported.`n- Launching a `.bndrun` or `bnd.bnd` file with `-runee` (including `-runee` inherited via `-include`) used the language server's own JVM instead of a matching configured Java runtime on macOS and Linux, because bnd's `ProjectLauncher.getJavaExecutable("java")` returns `<java.home>/bin/java` as the default. The client now treats a `javaExecutable` matching the language server's JVM as the default and resolves `-runee` against `java.configuration.runtimes` (then `bnd.cli.javaExecutable`, `JAVA_HOME`, and `PATH`). A server started with a bare `java` command (`bnd.server.javaExecutable: "java"` or the `PATH` fallback) is identified through the `java.home` the JVM reports, so this also works for it.`n`n## 0.33.2 (Unreleased)`n`n### Fixed`n- Launching a `.bndrun` or `bnd.bnd` file with `-runee` (including `-runee` inherited via `-include`) used the language server's own JVM instead of a matching configured Java runtime on macOS and Linux, because bnd's `ProjectLauncher.getJavaExecutable("java")` returns `<java.home>/bin/java` as the default. The client now treats a `javaExecutable` matching the language server's JVM as the default and resolves `-runee` against `java.configuration.runtimes` (then `bnd.cli.javaExecutable`, `JAVA_HOME`, and `PATH`). A server started with a bare `java` command (`bnd.server.javaExecutable: "java"` or the `PATH` fallback) is identified through the `java.home` the JVM reports, so this also works for it.`n`n## 0.33.1 (Unreleased)
 - Launching a `.bndrun` or `bnd.bnd` file with `-runee` (including `-runee` inherited via `-include`) used the language server's own JVM instead of a matching configured Java runtime on macOS and Linux, because bnd's `ProjectLauncher.getJavaExecutable("java")` returns `<java.home>/bin/java` as the default. The client now treats a `javaExecutable` matching the language server's JVM as the default and resolves `-runee` against `java.configuration.runtimes` (then `bnd.cli.javaExecutable`, `JAVA_HOME`, and `PATH`). A server started with a bare `java` command (`bnd.server.javaExecutable: "java"` or the `PATH` fallback) is identified through the `java.home` the JVM reports, so this also works for it.
 
-## 0.33.1 (Unreleased)
+## 0.33.1
 
 ### Fixed
 - Large OSGi and P2 repository XML indexes failed with `JAXP00010003` (`jdk.xml.maxGeneralEntitySizeLimit`) on Java 24 and later when launching or browsing repositories:
@@ -21,7 +24,7 @@
   - The bundled `biz.aQute.bnd.lsp` server also disables those three JDK XML entity size limits at startup when unset on the JVM command line (bndtools/bnd#7562).
   - If a launch still fails with a `JAXP00010003` / `jdk.xml.*` entity limit error (for example with an explicit limit or a custom server), the error notification now offers a **Disable XML Entity Limits** action that updates `bnd.server.jvmArgs` and restarts the language server.
 
-## 0.33.0 (Unreleased)
+## 0.33.0
 
 ### Added
 - Hovering an `-include` instruction, its value, or a macro in it lists the included files as links that open them in an editor; missing files are marked (bndtools/bnd#7552).

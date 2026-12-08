@@ -10,6 +10,7 @@ import {
     chooseConfigurationTarget,
     formatBuildLog,
     initialAutoBuildState,
+    isWorkspaceCacheFile,
     parseAutoBuildSwitch,
     parseBuildStatus,
     presentAutoBuild,
@@ -72,6 +73,13 @@ suite('Automatic build', () => {
         assert.deepStrictEqual(targetFolderDeletionChange('file:///ws/p/generated/'), { uri: 'file:///ws/p/bnd.bnd', type: 2 });
         assert.strictEqual(targetFolderDeletionChange('file:///ws/p/generated/x.jar'), undefined);
         assert.strictEqual(targetFolderDeletionChange('file:///ws/p/my-generated'), undefined);
+    });
+
+    test('does not report bnd cache files, whose deletion would reload the workspace endlessly', () => {
+        assert.strictEqual(isWorkspaceCacheFile('file:///ws/cnf/cache/index123.xml'), true);
+        assert.strictEqual(isWorkspaceCacheFile('file:///ws/cnf/cache'), true);
+        assert.strictEqual(isWorkspaceCacheFile('file:///ws/cnf/ext/repos.bnd'), false);
+        assert.strictEqual(isWorkspaceCacheFile('file:///ws/p/cache/x.xml'), false);
     });
 
     test('detects the server capability', () => {

@@ -11,6 +11,14 @@ export const classOutputGlob = '**/{bin,bin.vscode}/**/*.class';
 // Deleting any file can change what a project builds; the server ignores deletions it cannot attribute to a project input.
 export const deletedFilesGlob = '**/*';
 
+/**
+ * bnd writes and deletes its own temporary files below cnf/cache (for example OSGi repository indexes) whenever the
+ * workspace is reloaded. Reporting those deletions would make the server reload again, endlessly.
+ */
+export function isWorkspaceCacheFile(uri: string): boolean {
+    return /\/cnf\/cache(\/|$)/.test(uri.replace(/\\/g, '/'));
+}
+
 // LSP FileChangeType.Changed
 const fileChanged = 2;
 

@@ -1,5 +1,6 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { RepositoriesSearchView, repositoriesSearchViewId } from './repositoriesSearchView';
 
 export const repositoriesViewId = 'bnd.repositories';
 export const repositoriesListCommand = 'bnd.repositories.list';
@@ -74,6 +75,14 @@ export type RepoNode =
     | { type: 'message'; label: string; error?: boolean };
 
 export interface AdvancedSearch { namespace: string; filter: string; label: string }
+
+export interface AdvancedSearchInput {
+    kind: 'package' | 'service' | 'other';
+    name?: string;
+    range?: string;
+    namespace?: string;
+    filter?: string;
+}
 
 const object = (value: unknown): Record<string, unknown> => {
     if (!value || typeof value !== 'object') throw new Error('Incompatible bnd Language Server response.');
@@ -157,6 +166,30 @@ export function serviceFilter(name: string): string {
     return `(objectClass=${ldapEscape(name.trim())})`;
 }
 
+/**
+ * Builds the repository search for the Advanced Search form. Returns undefined while the required field is empty;
+ * throws for invalid input.
+ */
+export function buildAdvancedSearch(input: AdvancedSearchInput): AdvancedSearch | undefined {
+    if (input.kind === 'package') {
+        const name = input.name?.trim();
+        if (!name) return undefined;
+        const range = input.range?.trim();
+        return { namespace: 'osgi.wiring.package', filter: packageFilter(name, range), label: `package ${name}${range ? ` ${range}` : ''}` };
+    }
+    if (input.kind === 'service') {
+        const name = input.name?.trim();
+        if (!name) return undefined;
+        return { namespace: 'osgi.service', filter: serviceFilter(name), label: `service ${name}` };
+    }
+    const filter = input.filter?.trim();
+    if (!filter) return undefined;
+    const namespace = input.namespace?.trim();
+    if (!namespace) throw new Error('Namespace is required.');
+    if (!/^\(.*\)$/s.test(filter)) throw new Error('Filter must be enclosed in parentheses.');
+    return { namespace, filter, label: `${namespace} ${filter}` };
+}
+
 export interface ParsedAction { label: string; path: string[]; enabled: boolean; checked: boolean; description?: string }
 
 /** Parses bndtools Actionable keys: optional "-" (disabled), "!" (checked), " :: " submenus, "{description}". */
@@ -201,6 +234,7 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
     readonly onDidChangeTreeData = this.changed.event;
     private filterText: string | undefined;
     private searchQuery: AdvancedSearch | undefined;
+    private featuresShown = true;
     private roots: vscode.Uri[] = [];
     private readonly offline = new Map<string, boolean>();
 
@@ -211,6 +245,7 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
 
     get filter(): string | undefined { return this.filterText; }
     get search(): AdvancedSearch | undefined { return this.searchQuery; }
+    get showFeatures(): boolean { return this.featuresShown; }
     get workspaces(): vscode.Uri[] { return this.roots; }
     get isOffline(): boolean { return [...this.offline.values()].some(Boolean); }
 
@@ -223,6 +258,11 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
     setSearch(search: AdvancedSearch | undefined): void {
         this.searchQuery = search;
         if (search) this.filterText = undefined;
+        this.refresh();
+    }
+
+    setShowFeatures(show: boolean): void {
+        this.featuresShown = show;
         this.refresh();
     }
 
@@ -270,6 +310,7 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
         this.onState({
             'bnd.repositories.filtered': !!this.filterText,
             'bnd.repositories.searching': !!this.searchQuery,
+            'bnd.repositories.featuresHidden': !this.featuresShown,
             'bnd.repositories.offline': this.isOffline,
         });
     }
@@ -316,7 +357,10 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
             }
             case 'repo': {
                 if (node.results) {
-                    return node.results.filter(result => result.bsn).map(result =>
+                    const hits = node.results.filter(result => result.bsn
+                        && (this.featuresShown || result.type !== featureType));
+                    if (!hits.length) return [{ type: 'message', label: 'No matches.' }];
+                    return hits.map(result =>
                         result.type === 'org.eclipse.update.feature'
                             ? { type: 'feature', ws: node.ws, repo: node.repo,
                                 feature: { id: result.bsn!, version: result.version ?? '0.0.0' } }
@@ -336,7 +380,7 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
                 }
                 const result: RepoNode[] = bundles.sort((a, b) => a.bsn.localeCompare(b.bsn))
                     .map(bundle => ({ type: 'bundle', ws: node.ws, repo: node.repo, bundle }));
-                for (const feature of array<FeatureInfo>(listing.features)) {
+                for (const feature of this.featuresShown ? array<FeatureInfo>(listing.features) : []) {
                     result.push({ type: 'feature', ws: node.ws, repo: node.repo, feature });
                 }
                 return result.length ? result : [{ type: 'message', label: this.filterText ? 'No matches.' : 'Empty' }];
@@ -557,10 +601,6 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
         canSelectMany: true,
         dragAndDropController: new RepositoriesDragAndDrop(provider, put),
     });
-    const describe = () => {
-        view.description = provider.filter ? `Filter: ${provider.filter}`
-            : provider.search ? `Search: ${provider.search.label}` : undefined;
-    };
     const selected = (node?: RepoNode, nodes?: RepoNode[]): RepoNode[] =>
         nodes?.length ? nodes : node ? [node] : [...view.selection];
     const copy = async (text: string) => {
@@ -588,6 +628,17 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
         }
     };
     let refreshTimer: NodeJS.Timeout | undefined;
+    const searchView = new RepositoriesSearchView({
+        filter: text => provider.setFilter(text),
+        search: input => {
+            try {
+                provider.setSearch(buildAdvancedSearch(input));
+                searchView.showError(undefined);
+            } catch (error) {
+                searchView.showError(error instanceof Error ? error.message : String(error));
+            }
+        },
+    });
     const watcher = vscode.workspace.createFileSystemWatcher('**/cnf/**/*.{bnd,mvn}');
     const deletionWatcher = vscode.workspace.createFileSystemWatcher('**/*', true, true, false);
     const scheduleRefresh = () => {
@@ -596,6 +647,8 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
     };
 
     context.subscriptions.push(provider, view, watcher, deletionWatcher, { dispose: () => clearTimeout(refreshTimer) },
+        vscode.window.registerWebviewViewProvider(repositoriesSearchViewId, searchView,
+            { webviewOptions: { retainContextWhenHidden: true } }),
         view.onDidChangeSelection(event => {
             const entries = resolutionEntriesFor(event.selection);
             if (entries.length && onSelection) void onSelection(entries).catch(fail);
@@ -618,28 +671,12 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
             });
             provider.refresh(node?.type === 'repo' ? node : undefined);
         })),
-        vscode.commands.registerCommand('bnd.repositories.filter', run(async () => {
-            const value = await vscode.window.showInputBox({
-                prompt: 'Filter bundles by symbolic name (wildcards * and ? allowed)', value: provider.filter,
-            });
-            if (value === undefined) return;
-            provider.setFilter(value);
-            describe();
-        })),
-        vscode.commands.registerCommand('bnd.repositories.clearFilter', () => {
-            provider.setFilter(undefined);
-            describe();
+        vscode.commands.registerCommand('bnd.repositories.showFilter', async () => {
+            await vscode.commands.executeCommand(`${repositoriesSearchViewId}.focus`);
+            searchView.expandAdvanced();
         }),
-        vscode.commands.registerCommand('bnd.repositories.advancedSearch', run(async () => {
-            const search = await promptAdvancedSearch();
-            if (!search) return;
-            provider.setSearch(search);
-            describe();
-        })),
-        vscode.commands.registerCommand('bnd.repositories.clearSearch', () => {
-            provider.setSearch(undefined);
-            describe();
-        }),
+        vscode.commands.registerCommand('bnd.repositories.showFeatures', () => provider.setShowFeatures(true)),
+        vscode.commands.registerCommand('bnd.repositories.hideFeatures', () => provider.setShowFeatures(false)),
         vscode.commands.registerCommand('bnd.repositories.goOffline', run(() => setOffline(true))),
         vscode.commands.registerCommand('bnd.repositories.goOnline', run(() => setOffline(false))),
         vscode.commands.registerCommand('bnd.repositories.download', run(async (node?: RepoNode, nodes?: RepoNode[]) => {
@@ -731,36 +768,4 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
     }
 
     return provider;
-}
-
-async function promptAdvancedSearch(): Promise<AdvancedSearch | undefined> {
-    const kind = await vscode.window.showQuickPick([
-        { label: 'Package', description: 'osgi.wiring.package', id: 'package' },
-        { label: 'Service', description: 'osgi.service', id: 'service' },
-        { label: 'Other', description: 'Any namespace and LDAP filter', id: 'other' },
-    ], { placeHolder: 'Search repositories for a requirement' });
-    if (!kind) return undefined;
-    if (kind.id === 'package') {
-        const name = await vscode.window.showInputBox({ prompt: 'Package name (wildcard * allowed)', validateInput: v => v.trim() ? undefined : 'Required' });
-        if (!name) return undefined;
-        const range = await vscode.window.showInputBox({
-            prompt: 'Optional version range, e.g. [1.0,2.0) or 1.2',
-            validateInput: v => { try { versionRangeFilter(v); return undefined; } catch (e) { return (e as Error).message; } },
-        });
-        if (range === undefined) return undefined;
-        return { namespace: 'osgi.wiring.package', filter: packageFilter(name, range), label: `package ${name.trim()}${range.trim() ? ` ${range.trim()}` : ''}` };
-    }
-    if (kind.id === 'service') {
-        const name = await vscode.window.showInputBox({ prompt: 'Service interface name', validateInput: v => v.trim() ? undefined : 'Required' });
-        if (!name) return undefined;
-        return { namespace: 'osgi.service', filter: serviceFilter(name), label: `service ${name.trim()}` };
-    }
-    const namespace = await vscode.window.showInputBox({ prompt: 'Namespace', value: 'osgi.identity', validateInput: v => v.trim() ? undefined : 'Required' });
-    if (!namespace) return undefined;
-    const filter = await vscode.window.showInputBox({
-        prompt: 'LDAP filter', placeHolder: '(osgi.identity=org.example.*)',
-        validateInput: v => /^\(.*\)$/s.test(v.trim()) ? undefined : 'Filter must be enclosed in parentheses',
-    });
-    if (!filter) return undefined;
-    return { namespace: namespace.trim(), filter: filter.trim(), label: `${namespace.trim()} ${filter.trim()}` };
 }
