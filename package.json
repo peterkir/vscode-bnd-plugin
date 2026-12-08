@@ -98,6 +98,13 @@
           "contextualTitle": "bnd Workspace Files"
         },
         {
+          "id": "bnd.repositories.search",
+          "name": "Filter Repositories",
+          "type": "webview",
+          "visibility": "collapsed",
+          "when": "isWorkspaceTrusted && bnd.repositories.state == ready"
+        },
+        {
           "id": "bnd.repositories",
           "name": "Repositories",
           "icon": "media/bndtools.svg",
@@ -553,28 +560,22 @@
         "icon": "$(refresh)"
       },
       {
-        "command": "bnd.repositories.filter",
-        "title": "Filter Repositories...",
-        "category": "bnd",
-        "icon": "$(filter)"
-      },
-      {
-        "command": "bnd.repositories.clearFilter",
-        "title": "Clear Repository Filter",
-        "category": "bnd",
-        "icon": "$(filter-filled)"
-      },
-      {
-        "command": "bnd.repositories.advancedSearch",
-        "title": "Advanced Search...",
+        "command": "bnd.repositories.showFilter",
+        "title": "Advanced Search",
         "category": "bnd",
         "icon": "$(search)"
       },
       {
-        "command": "bnd.repositories.clearSearch",
-        "title": "Clear Advanced Search",
+        "command": "bnd.repositories.hideFeatures",
+        "title": "Hide Eclipse Features",
         "category": "bnd",
-        "icon": "$(search-stop)"
+        "icon": "$(eye)"
+      },
+      {
+        "command": "bnd.repositories.showFeatures",
+        "title": "Show Eclipse Features",
+        "category": "bnd",
+        "icon": "$(eye-closed)"
       },
       {
         "command": "bnd.repositories.goOffline",
@@ -1033,24 +1034,19 @@
           "group": "navigation@3"
         },
         {
-          "command": "bnd.repositories.filter",
-          "when": "view == bnd.repositories && !bnd.repositories.filtered",
+          "command": "bnd.repositories.showFilter",
+          "when": "view == bnd.repositories.search",
+          "group": "navigation@0"
+        },
+        {
+          "command": "bnd.repositories.hideFeatures",
+          "when": "view == bnd.repositories.search && !bnd.repositories.featuresHidden",
           "group": "navigation@1"
         },
         {
-          "command": "bnd.repositories.clearFilter",
-          "when": "view == bnd.repositories && bnd.repositories.filtered",
+          "command": "bnd.repositories.showFeatures",
+          "when": "view == bnd.repositories.search && bnd.repositories.featuresHidden",
           "group": "navigation@1"
-        },
-        {
-          "command": "bnd.repositories.advancedSearch",
-          "when": "view == bnd.repositories && !bnd.repositories.searching",
-          "group": "navigation@2"
-        },
-        {
-          "command": "bnd.repositories.clearSearch",
-          "when": "view == bnd.repositories && bnd.repositories.searching",
-          "group": "navigation@2"
         },
         {
           "command": "bnd.repositories.refresh",
@@ -1630,12 +1626,12 @@
           "when": "false"
         },
         {
-          "command": "bnd.repositories.clearFilter",
-          "when": "bnd.repositories.filtered"
+          "command": "bnd.repositories.showFeatures",
+          "when": "bnd.repositories.featuresHidden"
         },
         {
-          "command": "bnd.repositories.clearSearch",
-          "when": "bnd.repositories.searching"
+          "command": "bnd.repositories.hideFeatures",
+          "when": "!bnd.repositories.featuresHidden"
         },
         {
           "command": "bnd.repositories.goOffline",

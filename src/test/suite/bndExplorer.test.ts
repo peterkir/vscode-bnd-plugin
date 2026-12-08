@@ -67,7 +67,7 @@ suite('bnd workspace Explorer', () => {
     test('contributes its file tree before Repositories', () => {
         const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../package.json'), 'utf8'));
         assert.deepStrictEqual(manifest.contributes.views.bnd.map((view: { id: string }) => view.id),
-            ['bnd.explorer', 'bnd.repositories']);
+            ['bnd.explorer', 'bnd.repositories.search', 'bnd.repositories']);
         assert.deepStrictEqual(manifest.contributes.configuration.properties['bnd.explorer.exclude'].default,
             ['.git', 'node_modules']);
     });

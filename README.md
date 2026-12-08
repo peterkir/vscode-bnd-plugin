@@ -117,11 +117,12 @@ The **Repositories** view is a port of the bndtools Eclipse view. It lists one r
 Deleting a workspace or its `cnf/build.bnd` clears its repository tree automatically, including offline state and stale nodes. Deleted folders disappear from the bnd Explorer without missing-directory errors.
 The Java language server also closes the deleted workspace's remote server, so its `cnf/cache/remotews` port registrations are not recreated.
 
-- **Filter** matches bundle symbolic names (`*` and `?` wildcards; the text is matched anywhere in the name).
-- **Advanced Search** finds providers of a package (with an optional version range), a service, or any namespace and LDAP filter in repositories that implement the OSGi Repository API.
+- **Filter** is a text box in the collapsed **Filter Repositories** header above the tree (expand it with its arrow); it matches bundle symbolic names as you type (`*` and `?` wildcards; the text is matched anywhere in the name).
+- **Advanced Search** opens with the chevron in front of the filter box or the magnifier button in the header title. Choose **Package**, **Service**, or **Other**; the fields below follow the selection (package and optional version range, service name, or namespace and LDAP filter). It finds providers in repositories that implement the OSGi Repository API.
 
   ![Advanced Search result for package org.osgi.service.component in range [1.5,2)](docs/images/repositories-search.png)
 
+- **Hide Eclipse Features** / **Show Eclipse Features** (eye button in the Filter Repositories header) toggles Eclipse features in the tree and in search results.
 - **Refresh**, **Collapse All**, and **Work Offline** / **Work Online** in the view title.
 - **Add Bundles to Repository...** on writable repositories, or drop JAR files from the Explorer onto them. **Download Repository Content** fetches remote repositories, bundles, or versions into the local cache.
 - Activating a bundle opens its newest JAR in the bnd JAR Viewer; activating a version opens that exact JAR. The version context menu also offers **Reveal JAR File** and **Show Manifest**. **Copy Bundle Symbolic Name**, **Copy Version**, and **Copy as bnd Entry** (`bsn;version='1.2.3'`) are available on bundle and version nodes.

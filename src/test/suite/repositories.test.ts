@@ -8,6 +8,7 @@ import {
     RepoNode,
     RepositoriesProvider,
     RepositoriesServer,
+    buildAdvancedSearch,
     entryFor,
     findBndWorkspaces,
     formatDropText,
@@ -56,6 +57,21 @@ suite('Repositories view', () => {
         assert.strictEqual(versionRangeFilter(''), undefined);
         assert.throws(() => versionRangeFilter('nonsense'), /Invalid version range/);
         assert.strictEqual(serviceFilter('a.B(x)'), '(objectClass=a.B\\(x\\))');
+    });
+
+    test('builds advanced search queries from the form fields', () => {
+        assert.deepStrictEqual(buildAdvancedSearch({ kind: 'package', name: ' org.x ', range: '[1,2)' }), {
+            namespace: 'osgi.wiring.package', filter: packageFilter('org.x', '[1,2)'), label: 'package org.x [1,2)',
+        });
+        assert.deepStrictEqual(buildAdvancedSearch({ kind: 'service', name: 'a.B' }),
+            { namespace: 'osgi.service', filter: '(objectClass=a.B)', label: 'service a.B' });
+        assert.deepStrictEqual(buildAdvancedSearch({ kind: 'other', namespace: 'osgi.identity', filter: '(osgi.identity=x)' }),
+            { namespace: 'osgi.identity', filter: '(osgi.identity=x)', label: 'osgi.identity (osgi.identity=x)' });
+        assert.strictEqual(buildAdvancedSearch({ kind: 'package', name: ' ' }), undefined);
+        assert.strictEqual(buildAdvancedSearch({ kind: 'other', filter: '' }), undefined);
+        assert.throws(() => buildAdvancedSearch({ kind: 'package', name: 'x', range: 'bad' }), /Invalid version range/);
+        assert.throws(() => buildAdvancedSearch({ kind: 'other', namespace: 'n', filter: 'x' }), /parentheses/);
+        assert.throws(() => buildAdvancedSearch({ kind: 'other', namespace: ' ', filter: '(a=b)' }), /Namespace/);
     });
 
     test('parses Actionable labels with submenus, state and description', () => {
@@ -170,6 +186,15 @@ suite('Repositories view', () => {
             assert.match(String(provider.getTreeItem(required).tooltip), /\(osgi.identity=required\)/);
             assert.ok(calls.includes('bnd.repositories.search'));
 
+            provider.setShowFeatures(false);
+            assert.ok(states.some(state => state['bnd.repositories.featuresHidden'] === true));
+            const [onlyBundles] = (await provider.getChildren(workspace)).filter(node => node.type === 'repo');
+            assert.deepStrictEqual((await provider.getChildren(onlyBundles)).map(node => node.type), ['version']);
+            provider.setSearch(undefined);
+            const localRepo = (await provider.getChildren(workspace))[1];
+            assert.deepStrictEqual((await provider.getChildren(localRepo)).map(node => node.type), ['bundle', 'bundle']);
+            provider.setShowFeatures(true);
+            assert.deepStrictEqual((await provider.getChildren(localRepo)).map(node => node.type), ['bundle', 'bundle', 'feature']);
             const failing = new RepositoriesProvider({ supports: async () => true, execute: async () => ({ error: 'boom' }) },
                 async () => [root], undefined, async () => true);
             const [failingRoot] = await failing.getChildren();
@@ -238,7 +263,7 @@ suite('Repositories view', () => {
         const extension = vscode.extensions.getExtension('klibio.bnd')!;
         await extension.activate();
         const commands = await vscode.commands.getCommands(true);
-        for (const command of ['bnd.repositories.refresh', 'bnd.repositories.filter', 'bnd.repositories.advancedSearch',
+        for (const command of ['bnd.repositories.refresh', 'bnd.repositories.showFeatures', 'bnd.repositories.showFilter', 'bnd.repositories.hideFeatures',
             'bnd.repositories.goOffline', 'bnd.repositories.addFiles', 'bnd.repositories.actions', 'bnd.repositories.openJar']) {
             assert.ok(commands.includes(command), `Missing ${command}`);
         }

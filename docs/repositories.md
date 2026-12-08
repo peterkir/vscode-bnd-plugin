@@ -51,19 +51,15 @@ Expand a repository to see bundles, versions, and **Eclipse features** from P2 o
 
 The view requires a trusted workspace and the Java language server, because repository plugins run workspace code. Deleting a workspace or its `cnf/build.bnd` clears its tree automatically.
 
-### Filter
+### Search header
 
-**Filter Repositories...** matches bundle symbolic names. `*` and `?` are wildcards, and the text is matched anywhere in the name. **Clear Repository Filter** removes it.
+A collapsed **Filter Repositories** header sits above the repository tree; expand it with its arrow or the magnifier button in its title.
 
-### Advanced Search
+- **Filter** (the text box) matches bundle symbolic names as you type. `*` and `?` are wildcards, and the text is matched anywhere in the name. Clear the box to remove the filter.
+- **Advanced Search** opens with the chevron in front of the box. The first line then selects **Package**, **Service**, or **Other**, and the fields below depend on the selection: package name and optional version range, service interface name, or namespace and LDAP filter. The search runs while you type or when you press Enter; collapse the chevron to return to the filter.
+- Use the **Hide Eclipse Features** / **Show Eclipse Features** (eye) button in the Filter Repositories header to hide or show Eclipse features in the tree and in search results.
 
-**Advanced Search...** finds providers of
-
-- a **package**, with an optional version range,
-- a **service**, or
-- any **namespace and LDAP filter**
-
-in repositories that implement the OSGi Repository API. Feature results stay expandable, and member tooltips show requirement filters and optional status.
+Advanced Search finds providers of a package, a service, or any namespace and LDAP filter in repositories that implement the OSGi Repository API. Feature results stay expandable, and member tooltips show requirement filters and optional status.
 
 ![Advanced Search result for package org.osgi.service.component in range [1.5,2)]({{ '/images/repositories-search.png' | relative_url }})
 
