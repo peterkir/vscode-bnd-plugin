@@ -168,6 +168,12 @@ cp "$BND_LSP_WORKSPACE/org.bndtools.jdtls.adapter/generated/org.bndtools.jdtls.a
 
 For a classpath refresh without clearing the workspace, run **Java: Reload Projects** (`java.projectConfiguration.update` in Red Hat Java 1.56). Check `java.configuration.updateBuildConfiguration` if saved configuration changes do not refresh automatically: `automatic` applies updates, `interactive` asks for approval, and `disabled` requires a manual reload. A clean Java workspace is still needed when replacing stale unmanaged project metadata after upgrading the adapter.
 
+### External dependencies and diagnostics
+
+`src/dependencyCheck.ts` implements **bnd: Check Dependencies** (`bnd.dependencies.check`). The result builders (`javaResult`, `serverJarResult`, `cliResult`, `javaExtensionResult`, `networkResult`) are pure and tested in `dependencyCheck.test.ts`; `collectDependencies` gathers the facts through a `DependencyHost` that `extension.ts` provides, because only `extension.ts` may start processes (see the `bnd CLI isolation` test). The CLI check only verifies that the `-jar` target of `bnd.cli.executable` exists. To add a dependency, add a result builder with its fixes (`command`, `args`, or `url`) and list it in `collectDependencies`.
+
+`bndHttp.ts` turns download failures into messages with a fix (`networkErrorHint`) and trusts the PEM file in `bnd.http.caFile` in addition to the built-in roots (`loadTrustedCertificates`). `extension.ts` offers **Check Dependencies** when the server fails to start, when no Java 17+ is found, and when the Java server process exits with a non-zero code that the extension did not cause.
+
 ### Repositories View
 
 File-specific actions in the bnd Explorer use the selected tree item's context value rather than editor resource keys. Run/Debug and Run/Debug Tests appear for `.bndrun` and `bnd.bnd` files; Effective appears for `.bnd`/`.bndrun`, Resolution for `.bnd`/`.jar`, and the JAR viewer for `.jar`. These actions do not depend on the active editor. Other `.bnd` files are not launch targets. Build Project and Clean Project (`bnd.lsp.buildProject`, `bnd.lsp.cleanProject`) appear on folders and on items with the `buildable` context (`.bnd` files); the commands accept a Uri or a tree node and call `bnd.build.workspace` instead of `bnd.build.project` when the target is a bnd workspace folder.

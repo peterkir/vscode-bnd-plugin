@@ -500,6 +500,12 @@
         "category": "bnd"
       },
       {
+        "command": "bnd.dependencies.check",
+        "title": "Check Dependencies",
+        "category": "bnd",
+        "icon": "$(checklist)"
+      },
+      {
         "command": "bnd.lsp.resolve",
         "title": "Resolve Runbundles (LSP)",
         "category": "bnd"
@@ -944,6 +950,12 @@
           "type": "string",
           "default": "bnd",
           "description": "Path or command used to invoke the bnd CLI. Managed automatically by the extension unless you set it yourself. Use 'bnd' if it is on your PATH (e.g. installed via brew), or 'java -jar /path/to/biz.aQute.bnd.jar' to run it as an executable JAR."
+        },
+        "bnd.http.caFile": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to a PEM file with additional trusted CA certificates for the extension's downloads (bnd CLI, language server JAR, templates). Use it when a proxy or firewall inspects HTTPS and downloads fail with a certificate error. The certificates are added to the built-in roots; run **bnd: Check Dependencies** to test."
         },
         "bnd.cli.mavenRepository": {
           "type": "string",

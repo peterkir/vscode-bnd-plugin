@@ -425,6 +425,8 @@ To choose a specific Java runtime for `java -jar`, run **bnd-cli: Select Java Ru
 
 If your Java runtime is not yet listed, run **bnd-cli: Discover Java Runtimes from Folder...**. The selected root folder is searched recursively, and discovered runtimes are appended to `java.configuration.runtimes`.
 
+Run **bnd: Check Dependencies** to test Java, the language server JAR, the bnd CLI JAR, the Red Hat Java extension and the download repositories; it offers a fix for each problem. When a proxy inspects HTTPS and downloads fail with a certificate error, set `bnd.http.caFile` to your organisation's PEM CA bundle.
+
 If you need to use a Central-compatible mirror instead of Maven Central, set `bnd.cli.mavenRepository` first, for example:
 
 ```jsonc
