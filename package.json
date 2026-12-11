@@ -2,7 +2,7 @@
   "name": "bnd",
   "displayName": "OSGi with bnd/bndtools",
   "description": "Language support for bnd and bndrun files — editor intelligence, bnd CLI, repository browsing, and OSGi resolution analysis",
-  "version": "0.34.0",
+  "version": "0.34.1",
   "license": "EPL-2.0",
   "publisher": "klibio",
   "icon": "media/swirl-128.png",
@@ -962,21 +962,33 @@
         },
         "bnd.wizard.templateIndexes": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"
+          ],
           "description": "Legacy fragment template index URLs; fallback only when the fragment catalog has not been explicitly configured.",
           "deprecationMessage": "Use bnd.wizard.workspaceTemplateIndexes and bnd.wizard.fragmentTemplateIndexes instead."
         },
         "bnd.wizard.workspaceTemplateIndexes": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["https://github.com/bndtools/bndtools.workspace.min"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "https://github.com/bndtools/bndtools.workspace.min"
+          ],
           "description": "Workspace template locations for Create New Workspace From Template: GitHub repository URLs, ZIP archives, or .bnd workspace catalogs. This is separate from fragment indexes. Only configure trusted sources."
         },
         "bnd.wizard.fragmentTemplateIndexes": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"
+          ],
           "description": "HTTP(S) or file template index URLs for Add Fragment to (New) Workspace. Only configure trusted sources."
         },
         "bnd.launch.codeLens": {
