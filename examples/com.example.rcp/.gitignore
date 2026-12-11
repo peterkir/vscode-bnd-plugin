@@ -6,5 +6,8 @@ Archive
 .*.swp
 /.gradle/
 /reports/
-/generated/
+generated/
+/${build}/
+/cnf/ext/*.index.xml.gz
+/cnf/ext/*.index.xml.gz.lock
 .to
