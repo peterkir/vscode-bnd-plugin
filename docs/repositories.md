@@ -51,6 +51,14 @@ Expand a repository to see bundles, versions, and **Eclipse features** from P2 o
 
 The view requires a trusted workspace and the Java language server, because repository plugins run workspace code. Deleting a workspace or its `cnf/build.bnd` clears its tree automatically.
 
+### Standalone `.bndrun` files and pinning
+
+Matching the Bndtools Eclipse Repositories view (`bndtools/bnd#7578`), the view can also show the repositories of standalone `.bndrun` files (files declaring `-standalone` or located outside a bnd workspace without a parent `cnf` folder). Standalone roots have no **Workspace** repository.
+
+- Run **Show Repositories (standalone)** from the `.bndrun` editor toolbar, the Explorer / bnd Explorer context menu, or the Command Palette to add and focus a `.bndrun` root in the Repositories view. Use **Close Standalone Repositories** on that root to remove it.
+- Use **Pin / Unpin Repositories View** in the view title bar to control editor tracking. The view starts pinned; when unpinned, activating an editor for a standalone `.bndrun` automatically follows its repositories while ignoring other editors.
+- Shown standalone `.bndrun` roots and the pin state are restored across reloads.
+
 ### Search header
 
 A collapsed **Filter Repositories** header sits above the repository tree; expand it with its arrow or the magnifier button in its title.
