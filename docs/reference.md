@@ -48,6 +48,7 @@ Open settings with <kbd>Ctrl</kbd>+<kbd>,</kbd> and search for `bnd`, or edit `s
 | `bnd.cli.javaExecutable` | `java` | Java executable used when bnd runs as `java -jar`. |
 | `bnd.cli.mavenRepository` | `https://repo.maven.apache.org/maven2` | Base URL for downloading bnd release JARs. Use a Central-compatible mirror if needed. |
 | `bnd.cli.snapshotRepository` | `https://bndtools.jfrog.io/artifactory/libs-snapshot-local` | Base URL for downloading bnd snapshot JARs. |
+| `bnd.http.caFile` | `""` | PEM file with extra trusted CA certificates for the extension's downloads, for a proxy that inspects HTTPS. **Machine-overridable.** |
 | `bnd.cli.showCommands` | `false` | Initial visibility of `bnd-cli:` commands in the Command Palette. The toggle command stores its own choice afterwards. Application scope. |
 
 ### Workspace wizards
@@ -72,6 +73,7 @@ Language server, view, and wizard commands use the prefix **bnd:**; CLI commands
 | bnd: Enable/Disable Language Server | Toggle `bnd.server.enabled`. |
 | bnd: Language Server Status... | Menu with enable/disable, restart, and output. |
 | bnd: Select Language Server JAR... | Choose bundled, release, snapshot, URL, or local JAR. |
+| bnd: Check Dependencies | Check Java, the language server JAR, the bnd CLI JAR, the Red Hat Java extension and the download repositories, and offer a fix for each problem. |
 | bnd: Build Project (LSP) / Clean Project (LSP) / Baseline Project (LSP) | Build, clean, or baseline without the CLI. |
 | bnd: Resolve Runbundles (LSP) | Dry-run resolve of a `.bndrun`. |
 | bnd: Export Run (LSP)... | Export an executable JAR or a run bundles folder. |

@@ -12,6 +12,9 @@
 - The Repositories view has a collapsed **Filter Repositories** header above the tree, modeled on the bndtools filter panel and the VS Code Search view. A magnifier button in the header title (or its expand arrow) opens Advanced Search: a **Package** / **Service** / **Other** selector with fields that depend on the selection. The text box filters bundles as you type (`*` and `?` wildcards). This replaces the **Filter Repositories...**, **Clear Repository Filter**, **Advanced Search...**, and **Clear Advanced Search** commands.
 
 ### Added
+- **bnd: Check Dependencies** tests Java 17+, the language server JAR, the bnd CLI JAR, the optional Red Hat Java extension and the download repositories, and offers a fix for each problem (install Java, select a runtime, change a setting, install an extension). It is also offered from the language server menu, the Java-not-found warning, startup errors, and when the server process exits unexpectedly. The check never runs the bnd CLI.
+- Setting `bnd.http.caFile`: a PEM file with extra trusted CA certificates for downloads behind an HTTPS-inspecting proxy.
+- Failed downloads now say what to change: untrusted certificate, DNS, firewall or proxy, proxy authentication, access denied or not found.
 - Repository workflow `bnd-watchdog.yml` watches `bndtools/bnd` `master` for new language server commits, rebuilds the bundled JARs, and opens a sync PR that leads to a Marketplace pre-release once merged.
 - `scripts/bndCli.mjs` downloads the bnd CLI from the bndtools Artifactory (`snapshot`, `rc` or `release` channel). CI tests against the newest snapshot, the Release workflow against the latest release; it replaces the fixed 7.5.0 download from Maven Central.
 - The release gate (`npm run release:check`) now requires `server/bundled-jars.json` to record `bndtools/bnd` as source repository, so a release never ships language server JARs built from a fork or topic branch.

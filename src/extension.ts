@@ -40,6 +40,7 @@ import { EffectivePropertiesProvider, effectiveCommand, parseEffectiveResult } f
 import { JarViewerProvider, jarPrintCommand } from './jarViewer';
 import { registerResolutionView, ResolutionViewProvider } from './resolutionView';
 import { registerSelectionEvaluation } from './selectionEvaluation';
+import { registerDependencyCheck } from './dependencyCheck';
 import { cmdSelectServerJar, refreshServerJar, resolveServerJar } from './serverJar';
 import { BuildInfo, presentServerStatus, presentVersions, ServerKind, ServerStatus } from './serverStatus';
 import { ProtocolResyncStream } from './serverStream';
@@ -386,6 +387,12 @@ export function activate(context: vscode.ExtensionContext): BndExtensionApi {
     context.subscriptions.push(
         vscode.commands.registerCommand('bnd.server.selectJar', () => cmdSelectServerJar(context))
     );
+    registerDependencyCheck(context, {
+        findJava: () => findCompatibleJavaExecutable(vscode.workspace.getConfiguration('bnd'), 17),
+        resolveServerJar: () => resolveServerJar(context, vscode.workspace.getConfiguration('bnd'), () => undefined),
+        serverStatus: () => serverStatus,
+        showOutput: () => outputChannel.show(),
+    });
 
     // Command to restart language server
     context.subscriptions.push(
@@ -410,6 +417,7 @@ export function activate(context: vscode.ExtensionContext): BndExtensionApi {
                     label: '$(debug-restart) Restart Language Server',
                     run: () => vscode.commands.executeCommand('bnd.server.restart'),
                 }] : []),
+                { label: '$(checklist) Check Dependencies', run: () => vscode.commands.executeCommand('bnd.dependencies.check') },
                 { label: '$(output) Show Output', run: () => outputChannel.show() },
             ];
             const version = serverStatus.state === 'running' ? client?.initializeResult?.serverInfo?.version : undefined;
@@ -898,10 +906,13 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<vo
 
                 void vscode.window.showWarningMessage(
                     `bnd Language Server requires Java 17+ (${foundMsg}). Falling back to Node.js server.`,
+                    'Check Dependencies',
                     'Select Java Runtime',
                     'Open Settings'
                 ).then(action => {
-                    if (action === 'Select Java Runtime') {
+                    if (action === 'Check Dependencies') {
+                        void vscode.commands.executeCommand('bnd.dependencies.check');
+                    } else if (action === 'Select Java Runtime') {
                         void vscode.commands.executeCommand('bnd.cli.selectJavaRuntime');
                     } else if (action === 'Open Settings') {
                         void vscode.commands.executeCommand('workbench.action.openSettings', 'bnd.server');
@@ -1038,6 +1049,17 @@ function spawnJavaServer(command: string, args: string[]): StreamInfo {
     child.on('exit', (code, signal) => {
         outputChannel.appendLine(`bnd Language Server process exited (${signal ?? code}).`);
         reader.end();
+        // A stop requested by the extension ends with code 0 or a kill signal it sent itself.
+        if (code !== null && code !== 0 && !child.killed) {
+            void vscode.window.showErrorMessage(
+                `The bnd Language Server process exited unexpectedly (code ${code}). See the output for the reason, for example a Java version that is too old or a damaged JAR.`,
+                'Check Dependencies',
+                'Show Output',
+            ).then(action => {
+                if (action === 'Check Dependencies') void vscode.commands.executeCommand('bnd.dependencies.check');
+                else if (action === 'Show Output') outputChannel.show();
+            });
+        }
     });
     javaServerStop = () => {
         if (child.exitCode === null && !child.killed) child.kill();
@@ -1050,7 +1072,10 @@ function handleLanguageClientError(error: unknown): void {
     outputChannel.appendLine(`Language Server startup failed:\n${message}`);
     outputChannel.show(true);
     setServerStatus({ state: 'failed', message: error instanceof Error ? error.message : String(error) });
-    vscode.window.showErrorMessage(`bnd Language Server failed to start: ${error instanceof Error ? error.message : error}`);
+    void vscode.window.showErrorMessage(`bnd Language Server failed to start: ${error instanceof Error ? error.message : error}`, 'Check Dependencies')
+        .then(action => {
+            if (action) void vscode.commands.executeCommand('bnd.dependencies.check');
+        });
 }
 
 function createNodeServerOptions(context: vscode.ExtensionContext): ServerOptions {

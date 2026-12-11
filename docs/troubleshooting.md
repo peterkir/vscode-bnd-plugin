@@ -51,7 +51,41 @@ Older custom JARs and socket servers may lack newer commands. Switch to the bund
 
 ### Java not found or too old
 
-The server needs Java 17 or later. Set `bnd.server.javaExecutable` to a suitable runtime, or set `JAVA_HOME` and restart VS Code.
+The server needs Java 17 or later. Without it the extension falls back to the limited Node.js server, and repositories, builds, resolving and launching are unavailable. Run **bnd: Check Dependencies**: it lists every Java the extension tried and why it was rejected. To fix it, do one of the following and restart the server:
+
+- install a JDK 17 or later, for example [Eclipse Temurin](https://adoptium.net/temurin/releases/?version=17),
+- run **Select Java Runtime for bnd CLI** to pick an installed runtime,
+- set `bnd.server.javaExecutable` to the `java` executable, or set `JAVA_HOME` and restart VS Code.
+
+The extension looks for Java in this order: `bnd.server.javaExecutable`, `bnd.cli.javaExecutable`, `java.configuration.runtimes`, `JAVA_HOME`, then `java` on `PATH`.
+
+## Check dependencies
+
+**bnd: Check Dependencies** (also in the language server menu of the status bar, and offered on startup errors) tests everything the extension relies on and shows a fix for each problem:
+
+| Dependency | Needed for | If it is missing |
+|---|---|---|
+| Java 17 or later | The Java language server and everything that uses it | See [Java not found or too old](#java-not-found-or-too-old) |
+| Language server JAR | The Java language server | Run **bnd: Select Language Server JAR...**; a damaged bundled JAR means the extension must be reinstalled |
+| bnd CLI JAR | `bnd-cli:` commands only | Run **bnd: Configure bnd Library...** or set `bnd.cli.executable`; the check never runs the CLI |
+| Language Support for Java (Red Hat) | Java editing, debugging, native project import | Install it; bnd works without it |
+| Maven repositories | Downloads of the CLI and of release or snapshot server JARs | See [Downloads fail](#downloads-fail) |
+
+**Copy report to clipboard** in the check puts the result into a form you can paste into a bug report.
+
+## Downloads fail
+
+Downloads of the bnd CLI, language server JARs and templates use the VS Code proxy settings and the `HTTPS_PROXY` and `NO_PROXY` environment variables. The error message names the likely cause:
+
+| Message | Fix |
+|---|---|
+| Certificate not trusted (`SELF_SIGNED_CERT_IN_CHAIN`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`) | A proxy or firewall inspects HTTPS. Set `bnd.http.caFile` to your organisation's CA bundle in PEM format, or add the CA to the operating system trust store and enable `http.systemCertificates`. Turning `http.proxyStrictSSL` off works but is insecure. |
+| `ENOTFOUND`, `EAI_AGAIN` | The host name cannot be resolved. Check the network, or set `http.proxy`. |
+| `ECONNREFUSED`, `ETIMEDOUT`, timeout | A firewall blocks the connection. Set `http.proxy` or `HTTPS_PROXY`, or add the host to `NO_PROXY`. |
+| 407 | The proxy needs credentials: `http.proxy` with credentials or `http.proxyAuthorization`. |
+| 401, 403, 404 | Check the version and `bnd.cli.mavenRepository` or `bnd.cli.snapshotRepository`. A Central-compatible mirror works. |
+
+Offline, the bundled language server JAR keeps working; only the download sources (`release`, `snapshot`, `url`) and the CLI provisioning need the network.
 
 ### Large P2 indexes fail with JAXP00010003
 
