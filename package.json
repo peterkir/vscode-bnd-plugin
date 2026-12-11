@@ -2,7 +2,7 @@
   "name": "bnd",
   "displayName": "OSGi with bnd/bndtools",
   "description": "Language support for bnd and bndrun files — editor intelligence, bnd CLI, repository browsing, and OSGi resolution analysis",
-  "version": "0.34.1",
+  "version": "0.35.0",
   "license": "EPL-2.0",
   "publisher": "klibio",
   "icon": "media/swirl-128.png",
@@ -137,7 +137,7 @@
       },
       {
         "view": "bnd.repositories",
-        "contents": "No bnd workspace found. A bnd workspace contains cnf/build.bnd.",
+        "contents": "No bnd workspace (cnf/build.bnd) or standalone .bndrun open.\nOpen a .bndrun file and run Show Repositories (standalone).",
         "when": "isWorkspaceTrusted && bnd.repositories.state == empty"
       }
     ],
@@ -564,6 +564,30 @@
         "title": "Refresh Repositories",
         "category": "bnd",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "bnd.repositories.showForBndrun",
+        "title": "Show Repositories (standalone)",
+        "category": "bnd",
+        "icon": "$(repo)"
+      },
+      {
+        "command": "bnd.repositories.closeStandalone",
+        "title": "Close Standalone Repositories",
+        "category": "bnd",
+        "icon": "$(close)"
+      },
+      {
+        "command": "bnd.repositories.pin",
+        "title": "Pin Repositories View",
+        "category": "bnd",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "bnd.repositories.unpin",
+        "title": "Unpin Repositories View",
+        "category": "bnd",
+        "icon": "$(pinned)"
       },
       {
         "command": "bnd.repositories.showFilter",
@@ -1073,6 +1097,16 @@
           "group": "navigation@1"
         },
         {
+          "command": "bnd.repositories.pin",
+          "when": "view == bnd.repositories && !bnd.repositories.pinned",
+          "group": "navigation@2"
+        },
+        {
+          "command": "bnd.repositories.unpin",
+          "when": "view == bnd.repositories && bnd.repositories.pinned",
+          "group": "navigation@2"
+        },
+        {
           "command": "bnd.repositories.refresh",
           "when": "view == bnd.repositories",
           "group": "navigation@3"
@@ -1180,6 +1214,11 @@
           "group": "1_bnd_tools@3"
         },
         {
+          "command": "bnd.repositories.showForBndrun",
+          "when": "view == bnd.explorer && viewItem =~ /\\bbndrun\\b/",
+          "group": "1_bnd_tools@4"
+        },
+        {
           "command": "bnd.explorer.selectForCompare",
           "when": "view == bnd.explorer && viewItem =~ /^bndExplorerFile\\b/ && !listMultiSelection",
           "group": "3_compare@10"
@@ -1250,6 +1289,11 @@
           "group": "inline@3"
         },
         {
+          "command": "bnd.repositories.closeStandalone",
+          "when": "view == bnd.repositories && viewItem =~ /\\bstandaloneRoot\\b/",
+          "group": "inline@4"
+        },
+        {
           "command": "bnd.repositories.addFiles",
           "when": "view == bnd.repositories && viewItem =~ /\\bwritable\\b/",
           "group": "1_repo@1"
@@ -1263,6 +1307,11 @@
           "command": "bnd.repositories.refresh",
           "when": "view == bnd.repositories && viewItem =~ /\\b(refreshable|workspaceRoot)\\b/",
           "group": "1_repo@3"
+        },
+        {
+          "command": "bnd.repositories.closeStandalone",
+          "when": "view == bnd.repositories && viewItem =~ /\\bstandaloneRoot\\b/",
+          "group": "1_repo@4"
         },
         {
           "command": "bnd.repositories.revealFile",
@@ -1334,6 +1383,11 @@
           "group": "navigation"
         },
         {
+          "command": "bnd.repositories.showForBndrun",
+          "when": "resourceScheme == file && resourceExtname == .bndrun && activeCustomEditorId != bnd.effective",
+          "group": "navigation"
+        },
+        {
           "command": "bnd.showEffectiveToSide",
           "when": "resourceScheme == file && resourceExtname =~ /\\.(bnd|bndrun)$/",
           "group": "1_bnd"
@@ -1384,6 +1438,11 @@
           "command": "bnd.lsp.export",
           "when": "resourceScheme == file && (resourceExtname == .bndrun || resourceFilename == bnd.bnd)",
           "group": "bnd_launch@5"
+        },
+        {
+          "command": "bnd.repositories.showForBndrun",
+          "when": "resourceScheme == file && resourceExtname == .bndrun",
+          "group": "bnd"
         }
       ],
       "commandPalette": [
@@ -1664,6 +1723,18 @@
         {
           "command": "bnd.repositories.goOnline",
           "when": "bnd.repositories.offline"
+        },
+        {
+          "command": "bnd.repositories.closeStandalone",
+          "when": "false"
+        },
+        {
+          "command": "bnd.repositories.pin",
+          "when": "!bnd.repositories.pinned"
+        },
+        {
+          "command": "bnd.repositories.unpin",
+          "when": "bnd.repositories.pinned"
         }
       ]
     },

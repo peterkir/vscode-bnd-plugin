@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.0 (Unreleased)
+
+### Added
+- Standalone `.bndrun` support in the **Repositories** view (aligned with bndtools `bndtools/bnd#7578`):
+  - **Show Repositories (standalone)** (`bnd.repositories.showForBndrun`) in the `.bndrun` editor title toolbar, Explorer / bnd Explorer context menus, and Command Palette pins a standalone `.bndrun` as a root in the Repositories view (without a Workspace repository).
+  - **Close Standalone Repositories** (`bnd.repositories.closeStandalone`) removes a standalone `.bndrun` root from the view.
+  - **Pin / Unpin Repositories View** (`bnd.repositories.pin`, `bnd.repositories.unpin`) in the view title bar: pinned by default; when unpinned, switching to an editor of a standalone `.bndrun` file automatically follows its repositories. Pin state and shown standalone `.bndrun` files persist per workspace.
+
+### Fixed
+- Set the Java language server's working directory to the first existing local workspace folder (or the extension's global storage directory when no folder is open). Previously, GUI-launched VS Code instances started the server in a read-only directory such as `/` on macOS, causing plugins in `-standalone` `.bndrun` files that resolve relative paths against `user.dir` (for example `BndPomRepository` with a relative `location`) to fail to index and report missing bundles during launch.
+
 ## 0.34.1 (Unreleased)
 
 ### Changed

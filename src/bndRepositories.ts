@@ -64,7 +64,7 @@ interface SearchResult { repo: number; repoName: string; bsn?: string | null; ve
 export interface RepositoryEntry { bsn: string; version?: string; workspace?: boolean; feature?: boolean }
 
 export type RepoNode =
-    | { type: 'workspace'; ws: string; label: string }
+    | { type: 'workspace'; ws: string; label: string; standalone?: boolean }
     | { type: 'repo'; ws: string; repo: RepoInfo; results?: SearchResult[] }
     | { type: 'project'; ws: string; repo: RepoInfo; name: string; bundles: BundleInfo[] }
     | { type: 'bundle'; ws: string; repo: RepoInfo; bundle: BundleInfo }
@@ -219,9 +219,47 @@ export async function findBndWorkspaces(
 
 export class WorkspaceUnavailableError extends Error {}
 
-async function bndWorkspaceExists(workspace: string): Promise<boolean> {
+export function isBndrunUri(uri: string): boolean {
     try {
-        const stat = await vscode.workspace.fs.stat(vscode.Uri.joinPath(vscode.Uri.parse(workspace), 'cnf', 'build.bnd'));
+        return vscode.Uri.parse(uri).fsPath.endsWith('.bndrun');
+    } catch {
+        return uri.endsWith('.bndrun');
+    }
+}
+
+/**
+ * Mirrors Bndtools `StandaloneBndrun.isStandalone`: a `.bndrun` file is standalone when it
+ * declares a `-standalone` header or has no enclosing `cnf` directory in any parent folder.
+ */
+export async function isStandaloneBndrun(uri: vscode.Uri): Promise<boolean> {
+    if (uri.scheme !== 'file' || !uri.fsPath.endsWith('.bndrun')) return false;
+    try {
+        const stat = await vscode.workspace.fs.stat(uri);
+        if (!(stat.type & vscode.FileType.File)) return false;
+        const text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
+        if (/^\s*-standalone\s*[:=]/m.test(text)) return true;
+    } catch {
+        return false;
+    }
+    let dir = path.dirname(path.resolve(uri.fsPath));
+    while (true) {
+        try {
+            const stat = await vscode.workspace.fs.stat(vscode.Uri.file(path.join(dir, 'cnf')));
+            if (stat.type & vscode.FileType.Directory) return false;
+        } catch {
+            // No cnf directory at this level.
+        }
+        const parent = path.dirname(dir);
+        if (parent === dir) return true;
+        dir = parent;
+    }
+}
+
+export async function bndWorkspaceExists(workspace: string): Promise<boolean> {
+    try {
+        const uri = vscode.Uri.parse(workspace);
+        const target = isBndrunUri(workspace) ? uri : vscode.Uri.joinPath(uri, 'cnf', 'build.bnd');
+        const stat = await vscode.workspace.fs.stat(target);
         return !!(stat.type & vscode.FileType.File);
     } catch (error) {
         if (error instanceof vscode.FileSystemError && error.code === 'FileNotFound') return false;
@@ -229,12 +267,18 @@ async function bndWorkspaceExists(workspace: string): Promise<boolean> {
     }
 }
 
+const pinnedStateKey = 'bnd.repositories.pinned';
+const standaloneStateKey = 'bnd.repositories.standalone';
+
 export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
     private readonly changed = new vscode.EventEmitter<RepoNode | undefined>();
     readonly onDidChangeTreeData = this.changed.event;
     private filterText: string | undefined;
     private searchQuery: AdvancedSearch | undefined;
     private featuresShown = true;
+    private pinnedState = true;
+    private standaloneUris: vscode.Uri[] = [];
+    private followedBndrun: vscode.Uri | undefined;
     private roots: vscode.Uri[] = [];
     private readonly offline = new Map<string, boolean>();
 
@@ -246,6 +290,8 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
     get filter(): string | undefined { return this.filterText; }
     get search(): AdvancedSearch | undefined { return this.searchQuery; }
     get showFeatures(): boolean { return this.featuresShown; }
+    get pinned(): boolean { return this.pinnedState; }
+    get standaloneBndruns(): vscode.Uri[] { return [...this.standaloneUris]; }
     get workspaces(): vscode.Uri[] { return this.roots; }
     get isOffline(): boolean { return [...this.offline.values()].some(Boolean); }
 
@@ -263,6 +309,35 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
 
     setShowFeatures(show: boolean): void {
         this.featuresShown = show;
+        this.refresh();
+    }
+
+    setPinned(pinned: boolean): void {
+        this.pinnedState = pinned;
+        if (pinned) this.followedBndrun = undefined;
+        this.refresh();
+    }
+
+    showStandaloneBndrun(uri: vscode.Uri): void {
+        const key = uri.toString();
+        if (!this.standaloneUris.some(item => item.toString() === key)) {
+            this.standaloneUris.push(uri);
+        }
+        this.refresh();
+    }
+
+    removeStandaloneBndrun(ws: string): void {
+        this.standaloneUris = this.standaloneUris.filter(item => item.toString() !== ws);
+        if (this.followedBndrun?.toString() === ws) this.followedBndrun = undefined;
+        this.offline.delete(ws);
+        this.refresh();
+    }
+
+    followActiveBndrun(uri: vscode.Uri | undefined): void {
+        if (this.pinnedState) return;
+        const next = uri?.toString();
+        if (this.followedBndrun?.toString() === next) return;
+        this.followedBndrun = uri;
         this.refresh();
     }
 
@@ -296,10 +371,14 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
     private async requireWorkspace(workspace: string): Promise<void> {
         if (await this.workspaceExists(workspace)) return;
         this.roots = this.roots.filter(root => root.toString() !== workspace);
+        this.standaloneUris = this.standaloneUris.filter(uri => uri.toString() !== workspace);
+        if (this.followedBndrun?.toString() === workspace) this.followedBndrun = undefined;
         this.offline.delete(workspace);
         this.onState({ 'bnd.repositories.state': this.roots.length ? 'ready' : 'empty' });
         this.refresh();
-        throw new WorkspaceUnavailableError('The bnd workspace no longer exists.');
+        throw new WorkspaceUnavailableError(isBndrunUri(workspace)
+            ? 'The standalone .bndrun file no longer exists.'
+            : 'The bnd workspace no longer exists.');
     }
 
     repoRequest(node: { ws: string; repo: RepoInfo }, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -312,6 +391,7 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
             'bnd.repositories.searching': !!this.searchQuery,
             'bnd.repositories.featuresHidden': !this.featuresShown,
             'bnd.repositories.offline': this.isOffline,
+            'bnd.repositories.pinned': this.pinnedState,
         });
     }
 
@@ -331,13 +411,35 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
                 this.onState({ 'bnd.repositories.state': 'unsupported' });
                 return [];
             }
-            this.roots = await this.findWorkspaces();
+            const workspaceRoots = await this.findWorkspaces();
+            const existingStandalone: vscode.Uri[] = [];
+            for (const uri of this.standaloneUris) {
+                if (await this.workspaceExists(uri.toString())) existingStandalone.push(uri);
+            }
+            this.standaloneUris = existingStandalone;
+            if (this.followedBndrun && !(await this.workspaceExists(this.followedBndrun.toString()))) {
+                this.followedBndrun = undefined;
+            }
+            const activeStandalone: vscode.Uri[] = [...this.standaloneUris];
+            if (!this.pinnedState && this.followedBndrun
+                && !activeStandalone.some(uri => uri.toString() === this.followedBndrun!.toString())) {
+                activeStandalone.push(this.followedBndrun);
+            }
+            this.roots = [...workspaceRoots, ...activeStandalone];
             for (const workspace of this.offline.keys()) {
                 if (!this.roots.some(root => root.toString() === workspace)) this.offline.delete(workspace);
             }
             this.publish();
             this.onState({ 'bnd.repositories.state': this.roots.length ? 'ready' : 'empty' });
-            return this.roots.map(root => ({ type: 'workspace', ws: root.toString(), label: path.basename(root.fsPath) }));
+            return [
+                ...workspaceRoots.map(root => ({ type: 'workspace' as const, ws: root.toString(), label: path.basename(root.fsPath) })),
+                ...activeStandalone.map(uri => ({
+                    type: 'workspace' as const,
+                    ws: uri.toString(),
+                    label: path.basename(uri.fsPath),
+                    standalone: true,
+                })),
+            ];
         }
         if ('ws' in node) await this.requireWorkspace(node.ws);
         switch (node.type) {
@@ -416,9 +518,10 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
         switch (node.type) {
             case 'workspace': {
                 const item = new vscode.TreeItem(node.label, expanded);
-                item.iconPath = new vscode.ThemeIcon('root-folder');
+                item.iconPath = new vscode.ThemeIcon(node.standalone ? 'file-code' : 'root-folder');
+                if (node.standalone) item.description = 'standalone';
                 item.tooltip = vscode.Uri.parse(node.ws).fsPath;
-                item.contextValue = 'workspaceRoot';
+                item.contextValue = node.standalone ? 'workspaceRoot standaloneRoot' : 'workspaceRoot';
                 return item;
             }
             case 'repo': {
@@ -578,6 +681,25 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
         for (const [key, value] of Object.entries(state)) void vscode.commands.executeCommand('setContext', key, value);
     };
     const provider = new RepositoriesProvider(server, findBndWorkspaces, setContext);
+    const savedPinned = context.workspaceState.get<boolean>(pinnedStateKey);
+    if (typeof savedPinned === 'boolean') provider.setPinned(savedPinned);
+    for (const saved of context.workspaceState.get<string[]>(standaloneStateKey, [])) {
+        try {
+            provider.showStandaloneBndrun(vscode.Uri.parse(saved));
+        } catch {
+            // Ignore malformed saved URI.
+        }
+    }
+    const persistStandaloneState = () => {
+        void context.workspaceState.update(pinnedStateKey, provider.pinned);
+        void context.workspaceState.update(standaloneStateKey, provider.standaloneBndruns.map(uri => uri.toString()));
+    };
+    const syncActiveEditor = async (editor: vscode.TextEditor | undefined) => {
+        if (provider.pinned || !editor) return;
+        const uri = editor.document.uri;
+        if (await isStandaloneBndrun(uri)) provider.followActiveBndrun(uri);
+    };
+    void syncActiveEditor(vscode.window.activeTextEditor);
     const fail = (error: unknown) => {
         if (error instanceof WorkspaceUnavailableError) return;
         const message = error instanceof Error ? error.message : String(error);
@@ -640,13 +762,24 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
         },
     });
     const watcher = vscode.workspace.createFileSystemWatcher('**/cnf/**/*.{bnd,mvn}');
+    const bndrunWatcher = vscode.workspace.createFileSystemWatcher('**/*.bndrun');
     const deletionWatcher = vscode.workspace.createFileSystemWatcher('**/*', true, true, false);
     const scheduleRefresh = () => {
         clearTimeout(refreshTimer);
         refreshTimer = setTimeout(() => provider.refresh(), 500);
     };
+    const refreshIfTrackedBndrun = (uri: vscode.Uri) => {
+        if (provider.workspaces.some(root => root.toString() === uri.toString())) scheduleRefresh();
+    };
+    const resolveBndrunTarget = (arg?: unknown): vscode.Uri | undefined => {
+        if (arg instanceof vscode.Uri) return arg;
+        if (arg && typeof arg === 'object' && 'uri' in arg && (arg as { uri?: unknown }).uri instanceof vscode.Uri) {
+            return (arg as { uri: vscode.Uri }).uri;
+        }
+        return vscode.window.activeTextEditor?.document.uri;
+    };
 
-    context.subscriptions.push(provider, view, watcher, deletionWatcher, { dispose: () => clearTimeout(refreshTimer) },
+    context.subscriptions.push(provider, view, watcher, bndrunWatcher, deletionWatcher, { dispose: () => clearTimeout(refreshTimer) },
         vscode.window.registerWebviewViewProvider(repositoriesSearchViewId, searchView,
             { webviewOptions: { retainContextWhenHidden: true } }),
         view.onDidChangeSelection(event => {
@@ -654,11 +787,38 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
             if (entries.length && onSelection) void onSelection(entries).catch(fail);
         }),
         watcher.onDidCreate(scheduleRefresh), watcher.onDidChange(scheduleRefresh), watcher.onDidDelete(scheduleRefresh),
+        bndrunWatcher.onDidChange(refreshIfTrackedBndrun), bndrunWatcher.onDidDelete(refreshIfTrackedBndrun),
         deletionWatcher.onDidDelete(scheduleRefresh),
+        vscode.window.onDidChangeActiveTextEditor(editor => { void syncActiveEditor(editor); }),
         vscode.workspace.onDidChangeWorkspaceFolders(() => provider.refresh()),
         vscode.workspace.onDidGrantWorkspaceTrust(() => provider.refresh()),
         vscode.languages.registerDocumentDropEditProvider({ language: 'bnd' }, new RepositoryDropProvider(), {
             providedDropEditKinds: [RepositoryDropProvider.kind], dropMimeTypes: [repositoryEntryMime],
+        }),
+        vscode.commands.registerCommand('bnd.repositories.showForBndrun', run(async (arg?: unknown) => {
+            const target = resolveBndrunTarget(arg);
+            if (!target || target.scheme !== 'file' || !target.fsPath.endsWith('.bndrun')) {
+                void vscode.window.showWarningMessage('Select or open a .bndrun file to show its standalone repositories.');
+                return;
+            }
+            provider.showStandaloneBndrun(target);
+            persistStandaloneState();
+            await vscode.commands.executeCommand(`${repositoriesViewId}.focus`);
+        })),
+        vscode.commands.registerCommand('bnd.repositories.closeStandalone', run((node?: RepoNode) => {
+            const target = node ?? view.selection[0];
+            if (target?.type !== 'workspace' || !target.standalone) return;
+            provider.removeStandaloneBndrun(target.ws);
+            persistStandaloneState();
+        })),
+        vscode.commands.registerCommand('bnd.repositories.pin', () => {
+            provider.setPinned(true);
+            persistStandaloneState();
+        }),
+        vscode.commands.registerCommand('bnd.repositories.unpin', () => {
+            provider.setPinned(false);
+            persistStandaloneState();
+            void syncActiveEditor(vscode.window.activeTextEditor);
         }),
         vscode.commands.registerCommand('bnd.repositories.refresh', run(async (node?: RepoNode) => {
             await vscode.window.withProgress({ location: { viewId: repositoriesViewId } }, async () => {

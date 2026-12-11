@@ -841,6 +841,34 @@ export function buildServerJvmArgs(userArgs: readonly string[]): string[] {
     return [...defaults, ...userArgs];
 }
 
+/**
+ * Picks the working directory for the Java language server process: the first existing
+ * local workspace folder, or a writable fallback when no folder is open. Without an
+ * explicit cwd, GUI-launched VS Code instances inherit a read-only directory (such as `/`
+ * on macOS), which breaks bnd plugins that resolve relative paths against `user.dir`
+ * (for example `BndPomRepository` in `-standalone` `.bndrun` files).
+ */
+export function resolveServerCwd(
+    workspaceFolders: readonly vscode.WorkspaceFolder[] | undefined,
+    fallbackDir?: string
+): string | undefined {
+    for (const folder of workspaceFolders ?? []) {
+        if (folder.uri.scheme !== 'file') continue;
+        try {
+            if (fs.statSync(folder.uri.fsPath).isDirectory()) return folder.uri.fsPath;
+        } catch {
+            // Skip missing or inaccessible workspace folders.
+        }
+    }
+    if (!fallbackDir) return undefined;
+    try {
+        fs.mkdirSync(fallbackDir, { recursive: true });
+        return fallbackDir;
+    } catch {
+        return undefined;
+    }
+}
+
 async function startLanguageClient(context: vscode.ExtensionContext): Promise<void> {
     activeServerJavaCommand = undefined;
     activeServerJavaExecutable = undefined;
@@ -927,8 +955,9 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<vo
                 );
 
                 const jvmArgs = buildServerJvmArgs(config.get<string[]>('server.jvmArgs', []));
+                const cwd = resolveServerCwd(vscode.workspace.workspaceFolders, context.globalStorageUri.fsPath);
                 activeServerJavaCommand = javaInfo.executablePath;
-                serverOptions = () => Promise.resolve(spawnJavaServer(javaInfo.executablePath, [...jvmArgs, '-jar', jarPath]));
+                serverOptions = () => Promise.resolve(spawnJavaServer(javaInfo.executablePath, [...jvmArgs, '-jar', jarPath], cwd));
             }
         }
     } else {
@@ -1039,8 +1068,8 @@ async function stopLanguageClient(): Promise<void> {
 
 // bnd workspace plugins may print to System.out, which the Java server shares with the protocol.
 // Stray output is logged and skipped instead of terminating the connection.
-function spawnJavaServer(command: string, args: string[]): StreamInfo {
-    const child = cp.spawn(command, args, { env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
+function spawnJavaServer(command: string, args: string[], cwd?: string): StreamInfo {
+    const child = cp.spawn(command, args, { env: process.env, cwd, stdio: ['pipe', 'pipe', 'pipe'] });
     const log = (prefix: string, data: Buffer | string) => {
         for (const line of data.toString().split(/\r?\n/)) if (line.trim()) outputChannel.appendLine(`${prefix}${line}`);
     };

@@ -17,6 +17,7 @@ import {
     executeServerCommand,
     inspectJavaExecutable,
     normalizePath,
+    resolveServerCwd,
 } from '../../extension';
 import { effectiveCommand, parseEffectiveResult } from '../../effectiveProperties';
 import { launchDisposeCommand } from '../../bndLaunch';
@@ -56,6 +57,35 @@ suite('Java runtime inspection', () => {
                 '-Djdk.xml.maxGeneralEntitySizeLimit=500000',
             ]
         );
+    });
+
+    test('resolves Java server working directory to first existing local workspace folder or writable fallback', () => {
+        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bnd-server-cwd-'));
+        const existingDir = path.join(tmp, 'ws');
+        const missingDir = path.join(tmp, 'missing');
+        const filePath = path.join(tmp, 'file.txt');
+        const fallbackDir = path.join(tmp, 'storage', 'global');
+        fs.mkdirSync(existingDir, { recursive: true });
+        fs.writeFileSync(filePath, 'not a dir');
+
+        try {
+            const folders: vscode.WorkspaceFolder[] = [
+                { uri: vscode.Uri.parse('untitled:virtual'), name: 'virtual', index: 0 },
+                { uri: vscode.Uri.file(missingDir), name: 'missing', index: 1 },
+                { uri: vscode.Uri.file(filePath), name: 'file', index: 2 },
+                { uri: vscode.Uri.file(existingDir), name: 'ws', index: 3 },
+            ];
+            assert.strictEqual(resolveServerCwd(folders, fallbackDir), existingDir);
+            assert.strictEqual(fs.existsSync(fallbackDir), false);
+
+            assert.strictEqual(resolveServerCwd([], fallbackDir), fallbackDir);
+            assert.strictEqual(fs.statSync(fallbackDir).isDirectory(), true);
+
+            assert.strictEqual(resolveServerCwd(undefined), undefined);
+            assert.strictEqual(resolveServerCwd([], filePath), undefined);
+        } finally {
+            fs.rmSync(tmp, { recursive: true, force: true });
+        }
     });
 
     test('normalizes MSYS / Git Bash POSIX drive prefix on Windows', () => {
