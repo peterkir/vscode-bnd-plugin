@@ -225,14 +225,17 @@ function renderBndStatusItem(): void {
     const cliEnabled = cliPaletteVisible(contextForStatusMenu);
     bndStatusItem.text = '$(bnd-logo)';
     const iconUri = vscode.Uri.joinPath(contextForStatusMenu.extensionUri, 'media', 'bndtools.svg').toString(true);
-    bndStatusItem.tooltip = new vscode.MarkdownString(
-        `![bnd](${iconUri})\n\n**bnd configuration**\n\n`
+    // The SVG renders at 265 px; 66 px is 25% of that.
+    const tooltip = new vscode.MarkdownString(
+        `<img src="${iconUri}" width="66" alt="bnd">\n\n**bnd configuration**\n\n`
         + `- Language Server: **${serverEnabled ? 'On' : 'Off'}**\n`
         + `- Automatic Build: **${serverEnabled && autoEnabled ? 'On' : 'Off'}**\n`
         + `- CLI Commands: **${cliEnabled ? 'On' : 'Off'}**\n\n`
         + `**Versions**\n\n`
         + presentVersions(buildInfo, serverStatus, client?.initializeResult?.serverInfo).join('\n') + '\n\n'
         + `Click to change the configuration.`);
+    tooltip.supportHtml = true;
+    bndStatusItem.tooltip = tooltip;
     bndStatusItem.backgroundColor = presentServerStatus(serverStatus).error
         ? new vscode.ThemeColor('statusBarItem.errorBackground')
         : undefined;

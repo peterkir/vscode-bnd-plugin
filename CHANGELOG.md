@@ -24,10 +24,12 @@
 ## 0.34.0 (Unreleased)
 
 ### Changed
+- The bndtools logo in the status bar tooltip is shown at 25% of its former size.
 - **bnd: Configure Parallel Use with Eclipse...** no longer stops when `bin`, `testbin`, or `target-dir` are already defined in `cnf/build.bnd` or `cnf/ext/*.bnd` (for example Gradle defaults). After confirmation it appends `${vscode.outputs}` to those single-line definitions; removing the separate output reverts the edit.
 - The Repositories view has a collapsed **Filter Repositories** header above the tree, modeled on the bndtools filter panel and the VS Code Search view. A magnifier button in the header title (or its expand arrow) opens Advanced Search: a **Package** / **Service** / **Other** selector with fields that depend on the selection. The text box filters bundles as you type (`*` and `?` wildcards). This replaces the **Filter Repositories...**, **Clear Repository Filter**, **Advanced Search...**, and **Clear Advanced Search** commands.
 
 ### Added
+- The bnd Explorer offers **Open Preview** on Markdown files (`.md`, `.markdown`), like the built-in Explorer.
 - **bnd: Check Dependencies** tests Java 17+, the language server JAR, the bnd CLI JAR, the optional Red Hat Java extension and the download repositories, and offers a fix for each problem (install Java, select a runtime, change a setting, install an extension). It is also offered from the language server menu, the Java-not-found warning, startup errors, and when the server process exits unexpectedly. The check never runs the bnd CLI.
 - Setting `bnd.http.caFile`: a PEM file with extra trusted CA certificates for downloads behind an HTTPS-inspecting proxy.
 - Failed downloads now say what to change: untrusted certificate, DNS, firewall or proxy, proxy authentication, access denied or not found.

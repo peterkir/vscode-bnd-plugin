@@ -225,6 +225,11 @@
         "icon": "$(new-folder)"
       },
       {
+        "command": "bnd.explorer.openPreview",
+        "title": "Open Preview",
+        "category": "bnd"
+      },
+      {
         "command": "bnd.explorer.openToSide",
         "title": "Open to the Side",
         "category": "bnd"
@@ -1134,6 +1139,11 @@
           "group": "navigation@11"
         },
         {
+          "command": "bnd.explorer.openPreview",
+          "when": "view == bnd.explorer && viewItem =~ /\\bmarkdown\\b/ && !listMultiSelection",
+          "group": "navigation@19"
+        },
+        {
           "command": "bnd.explorer.openToSide",
           "when": "view == bnd.explorer && viewItem =~ /^bndExplorerFile\\b/",
           "group": "navigation@20"
@@ -1446,6 +1456,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "bnd.explorer.openPreview",
+          "when": "false"
+        },
         {
           "command": "bnd.explorer.openToSide",
           "when": "false"
