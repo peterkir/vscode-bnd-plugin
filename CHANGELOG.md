@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.36.0 (Unreleased)
+
+### Added
+- **Reload Bnd Workspace** button (`$(sync)`) in the bnd explorer title bar. It refreshes the explorer, restarts the language server and, when the Java extension is installed, updates the Java project configuration of every `bnd.bnd` (clears its "build file has been changed" message).
+
 ## 0.35.1 (Unreleased)
 
 ### Fixed

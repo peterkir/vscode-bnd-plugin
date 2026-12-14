@@ -189,6 +189,15 @@ suite('bnd workspace Explorer', () => {
         await vscode.commands.executeCommand('bnd.explorer.refresh');
     });
 
+    test('contributes the workspace reload button to the explorer title bar', async () => {
+        const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../package.json'), 'utf8'));
+        const entry = manifest.contributes.menus['view/title'].find((item: { command: string }) => item.command === 'bnd.explorer.reloadWorkspace');
+        assert.strictEqual(entry?.when, 'view == bnd.explorer');
+        assert.ok(String(entry.group).startsWith('navigation'));
+        await vscode.extensions.getExtension('klibio.bnd')!.activate();
+        assert.ok((await vscode.commands.getCommands(true)).includes('bnd.explorer.reloadWorkspace'));
+    });
+
     test('names copies like the built-in Explorer', () => {
         assert.strictEqual(copyName('a.txt', 1), 'a copy.txt');
         assert.strictEqual(copyName('a.txt', 2), 'a copy 2.txt');
