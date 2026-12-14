@@ -16,7 +16,7 @@ The **bnd** icon in the Activity Bar opens a container with two independent view
 
 ## bnd Explorer
 
-The Explorer shows the files of every bnd workspace in your window. It offers the actions of VS Code's built-in Explorer, in the same context-menu groups and with the same default keys, and adds bnd actions.
+The Explorer shows the files of every bnd workspace in your window. While visible, it automatically reveals and selects the active workspace file when opened (for example via Quick Open / <kbd>Cmd</kbd>+<kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>P</kbd>) or when switching tabs, keeping focus in the editor and respecting VS Code's `explorer.autoReveal` setting. It offers the actions of VS Code's built-in Explorer, in the same context-menu groups and with the same default keys, and adds bnd actions.
 
 | Action | Notes |
 |---|---|

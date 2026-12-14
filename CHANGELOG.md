@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.37.0 (Unreleased)
+
+### Added
+- **bnd Explorer** now automatically reveals and selects the active workspace file when opened (for example via Quick Open / `Cmd+P` or switching editor tabs) while the bnd Explorer view is visible, without stealing focus from the editor. Respects VS Code's `explorer.autoReveal` setting and `bnd.explorer.exclude`.
+
 ## 0.36.0 (Unreleased)
 
 ### Added
