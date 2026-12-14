@@ -225,6 +225,11 @@
         "icon": "$(new-folder)"
       },
       {
+        "command": "bnd.explorer.openPreview",
+        "title": "Open Preview",
+        "category": "bnd"
+      },
+      {
         "command": "bnd.explorer.openToSide",
         "title": "Open to the Side",
         "category": "bnd"
@@ -498,6 +503,12 @@
         "command": "bnd.server.selectJar",
         "title": "Select Language Server JAR...",
         "category": "bnd"
+      },
+      {
+        "command": "bnd.dependencies.check",
+        "title": "Check Dependencies",
+        "category": "bnd",
+        "icon": "$(checklist)"
       },
       {
         "command": "bnd.lsp.resolve",
@@ -983,6 +994,12 @@
           "type": "boolean",
           "default": true,
           "description": "Show Run and Debug CodeLens actions at the top of .bndrun and bnd.bnd files."
+        },
+        "bnd.http.caFile": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to a PEM file with additional trusted CA certificates for the extension's downloads (bnd CLI, language server JAR, templates). Use it when a proxy or firewall inspects HTTPS and downloads fail with a certificate error. The certificates are added to the built-in roots; run **bnd: Check Dependencies** to test."
         }
       }
     },
@@ -1074,6 +1091,11 @@
           "command": "bnd.explorer.newFolder",
           "when": "view == bnd.explorer && viewItem =~ /^bndExplorer(Folder|Root)$/",
           "group": "navigation@11"
+        },
+        {
+          "command": "bnd.explorer.openPreview",
+          "when": "view == bnd.explorer && viewItem =~ /\\bmarkdown\\b/ && !listMultiSelection",
+          "group": "navigation@19"
         },
         {
           "command": "bnd.explorer.openToSide",
@@ -1363,6 +1385,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "bnd.explorer.openPreview",
+          "when": "false"
+        },
         {
           "command": "bnd.explorer.openToSide",
           "when": "false"

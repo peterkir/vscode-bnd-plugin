@@ -3,10 +3,12 @@
 ## 0.34.0 (Unreleased)
 
 ### Changed
+- The bndtools logo in the status bar tooltip is shown at 25% of its former size.
 - **bnd: Configure Parallel Use with Eclipse...** no longer stops when `bin`, `testbin`, or `target-dir` are already defined in `cnf/build.bnd` or `cnf/ext/*.bnd` (for example Gradle defaults). After confirmation it appends `${vscode.outputs}` to those single-line definitions; removing the separate output reverts the edit.
 - The Repositories view has a collapsed **Filter Repositories** header above the tree, modeled on the bndtools filter panel and the VS Code Search view. A magnifier button in the header title (or its expand arrow) opens Advanced Search: a **Package** / **Service** / **Other** selector with fields that depend on the selection. The text box filters bundles as you type (`*` and `?` wildcards). This replaces the **Filter Repositories...**, **Clear Repository Filter**, **Advanced Search...**, and **Clear Advanced Search** commands.
 
 ### Added
+- The bnd Explorer offers **Open Preview** on Markdown files (`.md`, `.markdown`), like the built-in Explorer.
 - Repository workflow `bnd-watchdog.yml` watches `bndtools/bnd` `master` for new language server commits, rebuilds the bundled JARs, and opens a sync PR that leads to a Marketplace pre-release once merged.
 - `scripts/bndCli.mjs` downloads the bnd CLI from the bndtools Artifactory (`snapshot`, `rc` or `release` channel). CI tests against the newest snapshot, the Release workflow against the latest release; it replaces the fixed 7.5.0 download from Maven Central.
 - The release gate (`npm run release:check`) now requires `server/bundled-jars.json` to record `bndtools/bnd` as source repository, so a release never ships language server JARs built from a fork or topic branch.

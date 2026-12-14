@@ -107,6 +107,7 @@ export class BndExplorerProvider implements vscode.TreeDataProvider<FileNode>,
             if (extension === '.bnd') contexts.push('buildable');
             if (/^\.(bnd|jar)$/i.test(extension)) contexts.push('resolution');
             if (/^\.jar$/i.test(extension)) contexts.push('jar');
+            if (/^\.(md|markdown)$/i.test(extension)) contexts.push('markdown');
             item.contextValue = contexts.join(' ');
             item.command = { command: 'vscode.open', title: 'Open File', arguments: [node.uri] };
         }
@@ -249,6 +250,10 @@ export function registerExplorerView(context: vscode.ExtensionContext, onRefresh
         }),
         vscode.commands.registerCommand('bnd.explorer.newFile', create(false)),
         vscode.commands.registerCommand('bnd.explorer.newFolder', create(true)),
+        vscode.commands.registerCommand('bnd.explorer.openPreview', run(async (node?: FileNode) => {
+            const item = single(node);
+            if (item && !item.directory) await vscode.commands.executeCommand('markdown.showPreview', item.uri);
+        })),
         vscode.commands.registerCommand('bnd.explorer.openToSide', run(async (node?: FileNode, nodes?: FileNode[]) => {
             for (const item of selection(node, nodes).filter(entry => !entry.directory)) {
                 await vscode.commands.executeCommand('vscode.open', item.uri, { viewColumn: vscode.ViewColumn.Beside, preview: false });

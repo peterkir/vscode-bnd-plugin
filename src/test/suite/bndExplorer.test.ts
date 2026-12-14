@@ -201,7 +201,7 @@ suite('bnd workspace Explorer', () => {
         const commands = manifest.contributes.menus['view/item/context']
             .filter((item: { when: string }) => item.when.startsWith('view == bnd.explorer'))
             .map((item: { command: string }) => item.command);
-        for (const command of ['newFile', 'newFolder', 'openToSide', 'openWith', 'revealInOS', 'openInTerminal',
+        for (const command of ['newFile', 'newFolder', 'openPreview', 'openToSide', 'openWith', 'revealInOS', 'openInTerminal',
             'findInFolder', 'cut', 'copy', 'paste', 'copyPath', 'copyRelativePath', 'rename', 'delete',
             'selectForCompare', 'compareWithSelected', 'compareSelected']) {
             assert.ok(commands.includes(`bnd.explorer.${command}`), command);
