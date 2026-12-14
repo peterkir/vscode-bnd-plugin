@@ -2,7 +2,7 @@
   "name": "bnd",
   "displayName": "OSGi with bnd/bndtools",
   "description": "Language support for bnd and bndrun files — editor intelligence, bnd CLI, repository browsing, and OSGi resolution analysis",
-  "version": "0.34.0",
+  "version": "0.35.1",
   "license": "EPL-2.0",
   "publisher": "klibio",
   "icon": "media/swirl-128.png",
@@ -137,7 +137,7 @@
       },
       {
         "view": "bnd.repositories",
-        "contents": "No bnd workspace found. A bnd workspace contains cnf/build.bnd.",
+        "contents": "No bnd workspace (cnf/build.bnd) or standalone .bndrun open.\nOpen a .bndrun file and run Show Repositories (standalone).",
         "when": "isWorkspaceTrusted && bnd.repositories.state == empty"
       }
     ],
@@ -571,6 +571,30 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "bnd.repositories.showForBndrun",
+        "title": "Show Repositories (standalone)",
+        "category": "bnd",
+        "icon": "$(repo)"
+      },
+      {
+        "command": "bnd.repositories.closeStandalone",
+        "title": "Close Standalone Repositories",
+        "category": "bnd",
+        "icon": "$(close)"
+      },
+      {
+        "command": "bnd.repositories.pin",
+        "title": "Pin Repositories View",
+        "category": "bnd",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "bnd.repositories.unpin",
+        "title": "Unpin Repositories View",
+        "category": "bnd",
+        "icon": "$(pinned)"
+      },
+      {
         "command": "bnd.repositories.showFilter",
         "title": "Advanced Search",
         "category": "bnd",
@@ -956,6 +980,12 @@
           "default": "bnd",
           "description": "Path or command used to invoke the bnd CLI. Managed automatically by the extension unless you set it yourself. Use 'bnd' if it is on your PATH (e.g. installed via brew), or 'java -jar /path/to/biz.aQute.bnd.jar' to run it as an executable JAR."
         },
+        "bnd.http.caFile": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to a PEM file with additional trusted CA certificates for the extension's downloads (bnd CLI, language server JAR, templates). Use it when a proxy or firewall inspects HTTPS and downloads fail with a certificate error. The certificates are added to the built-in roots; run **bnd: Check Dependencies** to test."
+        },
         "bnd.cli.mavenRepository": {
           "type": "string",
           "default": "https://repo.maven.apache.org/maven2",
@@ -973,33 +1003,39 @@
         },
         "bnd.wizard.templateIndexes": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"
+          ],
           "description": "Legacy fragment template index URLs; fallback only when the fragment catalog has not been explicitly configured.",
           "deprecationMessage": "Use bnd.wizard.workspaceTemplateIndexes and bnd.wizard.fragmentTemplateIndexes instead."
         },
         "bnd.wizard.workspaceTemplateIndexes": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["https://github.com/bndtools/bndtools.workspace.min"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "https://github.com/bndtools/bndtools.workspace.min"
+          ],
           "description": "Workspace template locations for Create New Workspace From Template: GitHub repository URLs, ZIP archives, or .bnd workspace catalogs. This is separate from fragment indexes. Only configure trusted sources."
         },
         "bnd.wizard.fragmentTemplateIndexes": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "https://raw.githubusercontent.com/bndtools/workspace-templates/master/index.bnd"
+          ],
           "description": "HTTP(S) or file template index URLs for Add Fragment to (New) Workspace. Only configure trusted sources."
         },
         "bnd.launch.codeLens": {
           "type": "boolean",
           "default": true,
           "description": "Show Run and Debug CodeLens actions at the top of .bndrun and bnd.bnd files."
-        },
-        "bnd.http.caFile": {
-          "type": "string",
-          "default": "",
-          "scope": "machine-overridable",
-          "markdownDescription": "Path to a PEM file with additional trusted CA certificates for the extension's downloads (bnd CLI, language server JAR, templates). Use it when a proxy or firewall inspects HTTPS and downloads fail with a certificate error. The certificates are added to the built-in roots; run **bnd: Check Dependencies** to test."
         }
       }
     },
@@ -1064,6 +1100,16 @@
           "command": "bnd.repositories.showFeatures",
           "when": "view == bnd.repositories.search && bnd.repositories.featuresHidden",
           "group": "navigation@1"
+        },
+        {
+          "command": "bnd.repositories.pin",
+          "when": "view == bnd.repositories && !bnd.repositories.pinned",
+          "group": "navigation@2"
+        },
+        {
+          "command": "bnd.repositories.unpin",
+          "when": "view == bnd.repositories && bnd.repositories.pinned",
+          "group": "navigation@2"
         },
         {
           "command": "bnd.repositories.refresh",
@@ -1178,6 +1224,11 @@
           "group": "1_bnd_tools@3"
         },
         {
+          "command": "bnd.repositories.showForBndrun",
+          "when": "view == bnd.explorer && viewItem =~ /\\bbndrun\\b/",
+          "group": "1_bnd_tools@4"
+        },
+        {
           "command": "bnd.explorer.selectForCompare",
           "when": "view == bnd.explorer && viewItem =~ /^bndExplorerFile\\b/ && !listMultiSelection",
           "group": "3_compare@10"
@@ -1248,6 +1299,11 @@
           "group": "inline@3"
         },
         {
+          "command": "bnd.repositories.closeStandalone",
+          "when": "view == bnd.repositories && viewItem =~ /\\bstandaloneRoot\\b/",
+          "group": "inline@4"
+        },
+        {
           "command": "bnd.repositories.addFiles",
           "when": "view == bnd.repositories && viewItem =~ /\\bwritable\\b/",
           "group": "1_repo@1"
@@ -1261,6 +1317,11 @@
           "command": "bnd.repositories.refresh",
           "when": "view == bnd.repositories && viewItem =~ /\\b(refreshable|workspaceRoot)\\b/",
           "group": "1_repo@3"
+        },
+        {
+          "command": "bnd.repositories.closeStandalone",
+          "when": "view == bnd.repositories && viewItem =~ /\\bstandaloneRoot\\b/",
+          "group": "1_repo@4"
         },
         {
           "command": "bnd.repositories.revealFile",
@@ -1332,6 +1393,11 @@
           "group": "navigation"
         },
         {
+          "command": "bnd.repositories.showForBndrun",
+          "when": "resourceScheme == file && resourceExtname == .bndrun && activeCustomEditorId != bnd.effective",
+          "group": "navigation"
+        },
+        {
           "command": "bnd.showEffectiveToSide",
           "when": "resourceScheme == file && resourceExtname =~ /\\.(bnd|bndrun)$/",
           "group": "1_bnd"
@@ -1382,6 +1448,11 @@
           "command": "bnd.lsp.export",
           "when": "resourceScheme == file && (resourceExtname == .bndrun || resourceFilename == bnd.bnd)",
           "group": "bnd_launch@5"
+        },
+        {
+          "command": "bnd.repositories.showForBndrun",
+          "when": "resourceScheme == file && resourceExtname == .bndrun",
+          "group": "bnd"
         }
       ],
       "commandPalette": [
@@ -1666,6 +1737,18 @@
         {
           "command": "bnd.repositories.goOnline",
           "when": "bnd.repositories.offline"
+        },
+        {
+          "command": "bnd.repositories.closeStandalone",
+          "when": "false"
+        },
+        {
+          "command": "bnd.repositories.pin",
+          "when": "!bnd.repositories.pinned"
+        },
+        {
+          "command": "bnd.repositories.unpin",
+          "when": "bnd.repositories.pinned"
         }
       ]
     },

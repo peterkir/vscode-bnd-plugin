@@ -8,12 +8,14 @@ import {
     RepoNode,
     RepositoriesProvider,
     RepositoriesServer,
+    bndWorkspaceExists,
     buildAdvancedSearch,
     entryFor,
     findBndWorkspaces,
     formatDropText,
     formatEntry,
     instructionAt,
+    isStandaloneBndrun,
     packageFilter,
     parseActionLabel,
     repositoriesListCommand,
@@ -269,6 +271,107 @@ suite('Repositories view', () => {
         }
     });
 
+    test('detects standalone .bndrun files like bndtools', async () => {
+        const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'bnd-standalone-'));
+        try {
+            const external = path.join(temp, 'outside', 'app.bndrun');
+            fs.mkdirSync(path.dirname(external), { recursive: true });
+            fs.writeFileSync(external, '-runfw: org.eclipse.osgi\n');
+
+            const ws = path.join(temp, 'ws');
+            fs.mkdirSync(path.join(ws, 'cnf'), { recursive: true });
+            fs.writeFileSync(path.join(ws, 'cnf', 'build.bnd'), '');
+            const regular = path.join(ws, 'p', 'regular.bndrun');
+            const declared = path.join(ws, 'p', 'declared.bndrun');
+            const notBndrun = path.join(ws, 'p', 'bnd.bnd');
+            fs.mkdirSync(path.join(ws, 'p'), { recursive: true });
+            fs.writeFileSync(regular, '-runfw: org.eclipse.osgi\n');
+            fs.writeFileSync(declared, '-standalone: true\n');
+            fs.writeFileSync(notBndrun, '-standalone: true\n');
+
+            // Transitive -include chain inside a bnd workspace (with ~, ${.}, and line continuation)
+            const sharedDir = path.join(ws, 'epp', 'shared');
+            const javaDir = path.join(ws, 'epp', 'java');
+            fs.mkdirSync(sharedDir, { recursive: true });
+            fs.mkdirSync(javaDir, { recursive: true });
+            const sharedRun = path.join(sharedDir, 'eclipse.shared.bndrun');
+            const platformRun = path.join(sharedDir, 'platform.macosx.bndrun');
+            const commonRun = path.join(javaDir, 'java.common.bndrun');
+            const macRun = path.join(javaDir, 'java.macosx.bndrun');
+            fs.writeFileSync(sharedRun, '-standalone: ${.}/index.xml;name=SimRel\n');
+            fs.writeFileSync(platformRun, 'platform.os = macosx\n');
+            fs.writeFileSync(commonRun, '# comment\n-include: \\\n\t~"${.}/../shared/eclipse.shared.bndrun"\n');
+            fs.writeFileSync(macRun, '-include: ${.}/java.common.bndrun, -${.}/missing.bndrun, ${.}/../shared/platform.macosx.bndrun\n');
+
+            // Cyclic includes without -standalone must terminate and return false
+            const cycleA = path.join(ws, 'p', 'cycle-a.bndrun');
+            const cycleB = path.join(ws, 'p', 'cycle-b.bndrun');
+            fs.writeFileSync(cycleA, '-include: ${.}/cycle-b.bndrun\n');
+            fs.writeFileSync(cycleB, '-include: ${.}/cycle-a.bndrun\n');
+
+            assert.strictEqual(await isStandaloneBndrun(vscode.Uri.file(external)), true);
+            assert.strictEqual(await isStandaloneBndrun(vscode.Uri.file(regular)), false);
+            assert.strictEqual(await isStandaloneBndrun(vscode.Uri.file(declared)), true);
+            assert.strictEqual(await isStandaloneBndrun(vscode.Uri.file(macRun)), true);
+            assert.strictEqual(await isStandaloneBndrun(vscode.Uri.file(cycleA)), false);
+            assert.strictEqual(await isStandaloneBndrun(vscode.Uri.file(notBndrun)), false);
+            assert.strictEqual(await isStandaloneBndrun(vscode.Uri.file(path.join(temp, 'missing.bndrun'))), false);
+            assert.strictEqual(await bndWorkspaceExists(vscode.Uri.file(external).toString()), true);
+            assert.strictEqual(await bndWorkspaceExists(vscode.Uri.file(path.join(temp, 'missing.bndrun')).toString()), false);
+        } finally {
+            fs.rmSync(temp, { recursive: true, force: true });
+        }
+    });
+
+    test('manages standalone .bndrun roots, pinning, and follow-active-editor state', async () => {
+        const states: Record<string, unknown>[] = [];
+        const existing = new Set<string>(['file:///a.bndrun', 'file:///b.bndrun']);
+        const server: RepositoriesServer = {
+            supports: async () => true,
+            execute: async () => ({ repositories: [] }),
+        };
+        const provider = new RepositoriesProvider(
+            server,
+            async () => [],
+            state => states.push(state),
+            async ws => existing.has(ws)
+        );
+        try {
+            assert.strictEqual(provider.pinned, true);
+            assert.deepStrictEqual(await provider.getChildren(), []);
+            assert.strictEqual(states[states.length - 1]?.['bnd.repositories.state'], 'empty');
+
+            provider.showStandaloneBndrun(vscode.Uri.parse('file:///a.bndrun'));
+            provider.showStandaloneBndrun(vscode.Uri.parse('file:///a.bndrun')); // duplicate ignored
+            const roots = await provider.getChildren();
+            assert.strictEqual(roots.length, 1);
+            assert.deepStrictEqual(roots[0], { type: 'workspace', ws: 'file:///a.bndrun', label: 'a.bndrun', standalone: true });
+            const item = provider.getTreeItem(roots[0]);
+            assert.strictEqual(item.description, 'standalone');
+            assert.strictEqual(item.contextValue, 'workspaceRoot standaloneRoot');
+
+            // While pinned, followActiveBndrun is ignored
+            provider.followActiveBndrun(vscode.Uri.parse('file:///b.bndrun'));
+            assert.strictEqual((await provider.getChildren()).length, 1);
+
+            // When unpinned, follows active standalone .bndrun
+            provider.setPinned(false);
+            provider.followActiveBndrun(vscode.Uri.parse('file:///b.bndrun'));
+            const unpinnedRoots = await provider.getChildren();
+            assert.deepStrictEqual(unpinnedRoots.map(node => node.type === 'workspace' ? node.label : ''), ['a.bndrun', 'b.bndrun']);
+
+            // Pinning again drops the followed .bndrun while keeping explicitly shown ones
+            provider.setPinned(true);
+            assert.deepStrictEqual((await provider.getChildren()).map(node => node.type === 'workspace' ? node.label : ''), ['a.bndrun']);
+
+            // Closing removes the standalone root
+            provider.removeStandaloneBndrun('file:///a.bndrun');
+            assert.deepStrictEqual(await provider.getChildren(), []);
+        } finally {
+            provider.dispose();
+        }
+    });
+
     test('browses, adds and downloads bundles through the bundled Java language server', async function () {
         this.timeout(120000);
         const jar = path.resolve(__dirname, '../../../../server/biz.aQute.bnd.lsp.jar');
@@ -376,6 +479,64 @@ suite('Repositories view', () => {
 
             const offline = await provider.execute('bnd.workspace.offline', { workspace: workspace.type === 'workspace' ? workspace.ws : '', offline: true });
             assert.strictEqual(offline.offline, true);
+
+            // Also verify standalone .bndrun repositories (outside any bnd workspace, no workspace repository)
+            const standaloneDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bnd-standalone-lsp-'));
+            try {
+                const standaloneRepoDir = path.join(standaloneDir, 'repo');
+                fs.mkdirSync(standaloneRepoDir, { recursive: true });
+                const standaloneRun = path.join(standaloneDir, 'standalone.bndrun');
+                fs.writeFileSync(standaloneRun, `-standalone: true\n-plugin.local: aQute.lib.deployer.FileRepo;name=StandaloneLocal;location="${standaloneRepoDir.replace(/\\/g, '/')}"\n`);
+                const standaloneProvider = new RepositoriesProvider(server, async () => []);
+                try {
+                    standaloneProvider.showStandaloneBndrun(vscode.Uri.file(standaloneRun));
+                    const [standaloneRoot] = await standaloneProvider.getChildren();
+                    assert.ok(standaloneRoot && standaloneRoot.type === 'workspace' && standaloneRoot.standalone);
+                    const standaloneRepos = await standaloneProvider.getChildren(standaloneRoot);
+                    assert.ok(standaloneRepos.some(node => node.type === 'repo' && node.repo.name === 'StandaloneLocal'),
+                        `Expected StandaloneLocal repository, got ${JSON.stringify(standaloneRepos)}`);
+                    assert.ok(!standaloneRepos.some(node => node.type === 'repo' && node.repo.kind === 'workspace'),
+                        'Standalone .bndrun should not have a workspace repository');
+                } finally {
+                    standaloneProvider.dispose();
+                }
+            } finally {
+                fs.rmSync(standaloneDir, { recursive: true, force: true });
+            }
+
+            // Verify standalone .bndrun INSIDE a bnd workspace inheriting -standalone via transitive -include
+            const nestedSharedDir = path.join(temporary, 'epp', 'shared');
+            const nestedAppDir = path.join(temporary, 'epp', 'java');
+            const nestedExtraRepo = path.join(temporary, 'epp', 'extra-repo');
+            fs.mkdirSync(nestedSharedDir, { recursive: true });
+            fs.mkdirSync(nestedAppDir, { recursive: true });
+            fs.mkdirSync(nestedExtraRepo, { recursive: true });
+            fs.writeFileSync(path.join(nestedSharedDir, 'index.xml'),
+                '<?xml version="1.0" encoding="utf-8"?><repository increment="1" name="Nested" xmlns="http://www.osgi.org/xmlns/repository/v1.0.0"/>');
+            fs.writeFileSync(path.join(nestedSharedDir, 'eclipse.shared.bndrun'),
+                `-standalone: \${.}/index.xml;name=NestedIndex\n-plugin.extra: aQute.lib.deployer.FileRepo;name=NestedExtra;location="${nestedExtraRepo.replace(/\\/g, '/')}"\n`);
+            fs.writeFileSync(path.join(nestedAppDir, 'java.common.bndrun'),
+                '-include: ~${.}/../shared/eclipse.shared.bndrun\n');
+            const nestedAppRun = path.join(nestedAppDir, 'java.macosx.bndrun');
+            fs.writeFileSync(nestedAppRun, '-include: ${.}/java.common.bndrun\n');
+            assert.strictEqual(await isStandaloneBndrun(vscode.Uri.file(nestedAppRun)), true);
+            const nestedProvider = new RepositoriesProvider(server, async () => []);
+            try {
+                nestedProvider.showStandaloneBndrun(vscode.Uri.file(nestedAppRun));
+                const [nestedRoot] = await nestedProvider.getChildren();
+                assert.ok(nestedRoot && nestedRoot.type === 'workspace' && nestedRoot.standalone);
+                const nestedRepos = await nestedProvider.getChildren(nestedRoot);
+                assert.ok(nestedRepos.some(node => node.type === 'repo' && node.repo.name === 'NestedIndex'),
+                    `Expected NestedIndex repository, got ${JSON.stringify(nestedRepos)}`);
+                assert.ok(nestedRepos.some(node => node.type === 'repo' && node.repo.name === 'NestedExtra'),
+                    `Expected NestedExtra repository, got ${JSON.stringify(nestedRepos)}`);
+                assert.ok(!nestedRepos.some(node => node.type === 'repo' && node.repo.name === 'Local'),
+                    'Standalone .bndrun inside a workspace should not inherit enclosing workspace plugin repos');
+                assert.ok(!nestedRepos.some(node => node.type === 'repo' && node.repo.kind === 'workspace'),
+                    'Standalone .bndrun inside a workspace should not have a workspace repository');
+            } finally {
+                nestedProvider.dispose();
+            }
         } finally {
             provider.dispose();
             await client.stop();

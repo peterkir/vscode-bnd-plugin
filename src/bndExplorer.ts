@@ -103,6 +103,7 @@ export class BndExplorerProvider implements vscode.TreeDataProvider<FileNode>,
             const extension = path.posix.extname(filename);
             const contexts = ['bndExplorerFile'];
             if (extension === '.bndrun' || filename === 'bnd.bnd') contexts.push('launch');
+            if (extension === '.bndrun') contexts.push('bndrun');
             if (extension === '.bnd' || extension === '.bndrun') contexts.push('effective');
             if (extension === '.bnd') contexts.push('buildable');
             if (/^\.(bnd|jar)$/i.test(extension)) contexts.push('resolution');

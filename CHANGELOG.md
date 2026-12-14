@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.35.1 (Unreleased)
+
+### Fixed
+- Standalone `.bndrun` files inside a bnd workspace (including files that inherit `-standalone` transitively through `-include`) now resolve their own standalone repositories instead of the enclosing workspace's repositories (`bndtools/bnd#7592`), are detected as standalone when following the active editor, and refresh when an included `.bndrun` file changes.
+
+## 0.35.0 (Unreleased)
+
+### Added
+- Standalone `.bndrun` support in the **Repositories** view (aligned with bndtools `bndtools/bnd#7578`):
+  - **Show Repositories (standalone)** (`bnd.repositories.showForBndrun`) in the `.bndrun` editor title toolbar, Explorer / bnd Explorer context menus, and Command Palette pins a standalone `.bndrun` as a root in the Repositories view (without a Workspace repository).
+  - **Close Standalone Repositories** (`bnd.repositories.closeStandalone`) removes a standalone `.bndrun` root from the view.
+  - **Pin / Unpin Repositories View** (`bnd.repositories.pin`, `bnd.repositories.unpin`) in the view title bar: pinned by default; when unpinned, switching to an editor of a standalone `.bndrun` file automatically follows its repositories. Pin state and shown standalone `.bndrun` files persist per workspace.
+
+### Fixed
+- Set the Java language server's working directory to the first existing local workspace folder (or the extension's global storage directory when no folder is open). Previously, GUI-launched VS Code instances started the server in a read-only directory such as `/` on macOS, causing plugins in `-standalone` `.bndrun` files that resolve relative paths against `user.dir` (for example `BndPomRepository` with a relative `location`) to fail to index and report missing bundles during launch.
+
+## 0.34.1 (Unreleased)
+
+### Changed
+- Bundled language server JARs rebuilt from bnd `master` (`9cb9db5558`), see `server/bundled-jars.json`.
+
 ## 0.34.0 (Unreleased)
 
 ### Changed
@@ -9,6 +30,9 @@
 
 ### Added
 - The bnd Explorer offers **Open Preview** on Markdown files (`.md`, `.markdown`), like the built-in Explorer.
+- **bnd: Check Dependencies** tests Java 17+, the language server JAR, the bnd CLI JAR, the optional Red Hat Java extension and the download repositories, and offers a fix for each problem (install Java, select a runtime, change a setting, install an extension). It is also offered from the language server menu, the Java-not-found warning, startup errors, and when the server process exits unexpectedly. The check never runs the bnd CLI.
+- Setting `bnd.http.caFile`: a PEM file with extra trusted CA certificates for downloads behind an HTTPS-inspecting proxy.
+- Failed downloads now say what to change: untrusted certificate, DNS, firewall or proxy, proxy authentication, access denied or not found.
 - Repository workflow `bnd-watchdog.yml` watches `bndtools/bnd` `master` for new language server commits, rebuilds the bundled JARs, and opens a sync PR that leads to a Marketplace pre-release once merged.
 - `scripts/bndCli.mjs` downloads the bnd CLI from the bndtools Artifactory (`snapshot`, `rc` or `release` channel). CI tests against the newest snapshot, the Release workflow against the latest release; it replaces the fixed 7.5.0 download from Maven Central.
 - The release gate (`npm run release:check`) now requires `server/bundled-jars.json` to record `bndtools/bnd` as source repository, so a release never ships language server JARs built from a fork or topic branch.

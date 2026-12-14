@@ -113,6 +113,18 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # The adapter compiles against the JDT LS core API, which :org.bndtools.jdtls.adapter reads from JDT_LS_CORE_JAR.
+      - name: Fetch JDT LS core API JAR
+        if: steps.existing.outputs.skip != 'true'
+        run: |
+          name=$(curl -fsSL https://download.eclipse.org/jdtls/snapshots/latest.txt)
+          curl -fsSL -o "$RUNNER_TEMP/jdtls.tar.gz" "https://download.eclipse.org/jdtls/snapshots/$name"
+          mkdir -p "$RUNNER_TEMP/jdtls"
+          tar -xzf "$RUNNER_TEMP/jdtls.tar.gz" -C "$RUNNER_TEMP/jdtls" --wildcards 'plugins/org.eclipse.jdt.ls.core_*.jar'
+          core=$(ls "$RUNNER_TEMP"/jdtls/plugins/org.eclipse.jdt.ls.core_*.jar | head -n 1)
+          echo "Using $name ($core)"
+          echo "JDT_LS_CORE_JAR=$core" >> "$GITHUB_ENV"
+
       - name: Build language server JARs
         if: steps.existing.outputs.skip != 'true'
         working-directory: bnd-src
