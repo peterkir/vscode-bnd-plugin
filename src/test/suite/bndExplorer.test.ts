@@ -3,7 +3,15 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { BndExplorerProvider, FileNode, copyName } from '../../bndExplorer';
+import {
+    BndExplorerProvider,
+    ExplorerAutoRevealTarget,
+    FileNode,
+    copyName,
+    isExcludedUri,
+    revealActiveUri,
+    uriForTabInput,
+} from '../../bndExplorer';
 
 const node = (file: string, directory = false): FileNode =>
     ({ uri: vscode.Uri.file(file), name: path.basename(file), directory });
@@ -240,5 +248,61 @@ suite('bnd workspace Explorer', () => {
             Object.assign(window, originals);
             fs.rmSync(directory, { recursive: true, force: true });
         }
+    });
+
+    test('reveals opened workspace files in bnd Explorer when visible without stealing editor focus', async () => {
+        const wsUri = vscode.Uri.file('/workspace/sample');
+        const folder: vscode.WorkspaceFolder = { uri: wsUri, name: 'sample', index: 0 };
+        const fileUri = vscode.Uri.joinPath(wsUri, 'sub', 'app.bndrun');
+        const excludedUri = vscode.Uri.joinPath(wsUri, 'node_modules', 'pkg', 'index.js');
+        const outsideUri = vscode.Uri.file('/other/file.bnd');
+        const getFolder = (uri: vscode.Uri) => uri.path.startsWith(wsUri.path) ? folder : undefined;
+        const excluded = () => ['.git', 'node_modules'];
+
+        const revealed: Array<{ element: FileNode; options?: { select?: boolean; focus?: boolean } }> = [];
+        let visible = true;
+        let selection: FileNode[] = [];
+        let failReveal = false;
+        const view: ExplorerAutoRevealTarget = {
+            get visible() { return visible; },
+            get selection() { return selection; },
+            async reveal(element, options) {
+                if (failReveal) throw new Error('missing');
+                revealed.push({ element, options });
+            },
+        };
+
+        assert.strictEqual(await revealActiveUri(view, fileUri, getFolder, () => true, excluded), true);
+        assert.strictEqual(revealed.length, 1);
+        assert.strictEqual(revealed[0].element.uri.toString(), fileUri.toString());
+        assert.deepStrictEqual(revealed[0].options, { select: true, focus: false });
+
+        // Skips when already the sole selected node
+        selection = [revealed[0].element];
+        assert.strictEqual(await revealActiveUri(view, fileUri, getFolder, () => true, excluded), false);
+        selection = [];
+
+        // Skips when view is hidden (user is not in bnd perspective)
+        visible = false;
+        assert.strictEqual(await revealActiveUri(view, fileUri, getFolder, () => true, excluded), false);
+        visible = true;
+
+        // Skips when explorer.autoReveal is disabled, outside workspace, root folder, excluded, or missing
+        assert.strictEqual(await revealActiveUri(view, fileUri, getFolder, () => false, excluded), false);
+        assert.strictEqual(await revealActiveUri(view, outsideUri, getFolder, () => true, excluded), false);
+        assert.strictEqual(await revealActiveUri(view, wsUri, getFolder, () => true, excluded), false);
+        assert.strictEqual(await revealActiveUri(view, excludedUri, getFolder, () => true, excluded), false);
+        assert.strictEqual(await revealActiveUri(view, undefined, getFolder, () => true, excluded), false);
+
+        // Swallows reveal failures cleanly
+        failReveal = true;
+        assert.strictEqual(await revealActiveUri(view, fileUri, getFolder, () => true, excluded), false);
+
+        assert.strictEqual(isExcludedUri(excludedUri, folder, new Set(['node_modules'])), true);
+        assert.strictEqual(isExcludedUri(fileUri, folder, new Set(['node_modules'])), false);
+        assert.strictEqual(uriForTabInput({ uri: fileUri })?.toString(), fileUri.toString());
+        assert.strictEqual(uriForTabInput({ modified: fileUri })?.toString(), fileUri.toString());
+        assert.strictEqual(uriForTabInput(null), undefined);
+        assert.strictEqual(uriForTabInput({}), undefined);
     });
 });
