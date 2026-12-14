@@ -311,6 +311,18 @@ export function registerExplorerView(context: vscode.ExtensionContext, onRefresh
             provider.refresh();
             onRefresh();
         }),
+        vscode.commands.registerCommand('bnd.explorer.reloadWorkspace', async () => {
+            provider.refresh();
+            await vscode.commands.executeCommand('bnd.server.restart');
+            // The Java extension reports "build file has been changed" until its project configuration is updated.
+            if ((await vscode.commands.getCommands()).includes('java.projectConfiguration.update')) {
+                const files = await vscode.workspace.findFiles('**/bnd.bnd', '**/node_modules/**');
+                for (const file of files) {
+                    await vscode.commands.executeCommand('java.projectConfiguration.update', file);
+                }
+            }
+            onRefresh();
+        }),
         vscode.commands.registerCommand('bnd.explorer.newFile', create(false)),
         vscode.commands.registerCommand('bnd.explorer.newFolder', create(true)),
         vscode.commands.registerCommand('bnd.explorer.openPreview', run(async (node?: FileNode) => {

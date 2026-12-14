@@ -9,6 +9,7 @@
 
 ### Added
 - **Expand Repositories with Matches** (`+`) button in the Repositories search header; shown while a filter or Advanced Search is active.
+- **Reload Bnd Workspace** button (`$(sync)`) in the bnd explorer title bar. It refreshes the explorer, restarts the language server and, when the Java extension is installed, updates the Java project configuration of every `bnd.bnd` (clears its "build file has been changed" message).
 
 ### Changed
 - The Eclipse features toggle in the Repositories search header now uses a circled capital **F** icon (struck through while features are hidden).

@@ -203,6 +203,12 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "bnd.explorer.reloadWorkspace",
+        "title": "Reload Bnd Workspace",
+        "category": "bnd",
+        "icon": "$(sync)"
+      },
+      {
         "command": "bnd.explorer.reveal",
         "title": "Reveal in Explorer View",
         "category": "bnd"
@@ -1082,6 +1088,11 @@
           "command": "bnd.explorer.refresh",
           "when": "view == bnd.explorer",
           "group": "navigation@3"
+        },
+        {
+          "command": "bnd.explorer.reloadWorkspace",
+          "when": "view == bnd.explorer",
+          "group": "navigation@4"
         },
         {
           "command": "bnd.resolution.add",
