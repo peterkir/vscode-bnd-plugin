@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.0 (Unreleased)
+
+### Added
+- **Expand Repositories with Matches** (`+`) button in the Repositories search header; shown while a filter or Advanced Search is active.
+
+### Changed
+- The Eclipse features toggle in the Repositories search header now uses a circled capital **F** icon (struck through while features are hidden).
+
 ## 0.35.1 (Unreleased)
 
 ### Fixed

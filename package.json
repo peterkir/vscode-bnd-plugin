@@ -2,7 +2,7 @@
   "name": "bnd",
   "displayName": "OSGi with bnd/bndtools",
   "description": "Language support for bnd and bndrun files — editor intelligence, bnd CLI, repository browsing, and OSGi resolution analysis",
-  "version": "0.35.1",
+  "version": "0.36.0",
   "license": "EPL-2.0",
   "publisher": "klibio",
   "icon": "media/swirl-128.png",
@@ -604,13 +604,25 @@
         "command": "bnd.repositories.hideFeatures",
         "title": "Hide Eclipse Features",
         "category": "bnd",
-        "icon": "$(eye)"
+        "icon": {
+          "light": "media/features-light.svg",
+          "dark": "media/features-dark.svg"
+        }
       },
       {
         "command": "bnd.repositories.showFeatures",
         "title": "Show Eclipse Features",
         "category": "bnd",
-        "icon": "$(eye-closed)"
+        "icon": {
+          "light": "media/features-off-light.svg",
+          "dark": "media/features-off-dark.svg"
+        }
+      },
+      {
+        "command": "bnd.repositories.expandMatches",
+        "title": "Expand Repositories with Matches",
+        "category": "bnd",
+        "icon": "$(add)"
       },
       {
         "command": "bnd.repositories.goOffline",
@@ -1089,6 +1101,11 @@
         {
           "command": "bnd.repositories.showFilter",
           "when": "view == bnd.repositories.search",
+          "group": "navigation@0"
+        },
+        {
+          "command": "bnd.repositories.expandMatches",
+          "when": "view == bnd.repositories.search && (bnd.repositories.filtered || bnd.repositories.searching)",
           "group": "navigation@0"
         },
         {
@@ -1721,6 +1738,10 @@
         {
           "command": "bnd.repositories.actions",
           "when": "false"
+        },
+        {
+          "command": "bnd.repositories.expandMatches",
+          "when": "bnd.repositories.filtered || bnd.repositories.searching"
         },
         {
           "command": "bnd.repositories.showFeatures",
