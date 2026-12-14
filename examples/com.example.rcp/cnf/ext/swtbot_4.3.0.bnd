@@ -7,4 +7,4 @@ version: 4.3.0
         name      = 'Eclipse SWTBot ${version} <P2>'; \
         url      = '${eclipse.technology.baseurl}/swtbot/releases/${version}/'; \
         locations = '${fileuri;${.}/eclipse-swtbot-${version}-index.xml.gz'; \
-        cache    = '${build}/cache/ecl-swtbot-${version}'
+        cache    = 'cache/ecl-swtbot-${version}'

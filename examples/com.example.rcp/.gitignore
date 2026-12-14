@@ -6,8 +6,14 @@ Archive
 .*.swp
 /.gradle/
 /reports/
+bin/
+bin_test/
+build/
+cache/
 generated/
-/${build}/
+target/
+*.class
+**/.project
 /cnf/ext/*.index.xml.gz
 /cnf/ext/*.index.xml.gz.lock
 .to
