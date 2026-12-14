@@ -227,20 +227,64 @@ export function isBndrunUri(uri: string): boolean {
     }
 }
 
+function parseIncludedPaths(text: string, baseDir: string): string[] {
+    const lines = text.split(/\r?\n/);
+    const paths: string[] = [];
+    for (let i = 0; i < lines.length; i++) {
+        let line = lines[i];
+        if (/^\s*[#!]/.test(line)) continue;
+        while (line.endsWith('\\') && i + 1 < lines.length) {
+            line = line.slice(0, -1) + lines[++i].trimStart();
+        }
+        const match = /^\s*-include(?:\.[^\s:=]+)?\s*[:=]\s*(.*)$/.exec(line);
+        if (!match) continue;
+        for (const rawClause of match[1].split(',')) {
+            const target = rawClause.split(';')[0].trim().replace(/^[-~]+/, '').trim();
+            if (!target) continue;
+            const unquoted = (target.startsWith('"') && target.endsWith('"')) || (target.startsWith("'") && target.endsWith("'"))
+                ? target.slice(1, -1).trim() : target;
+            if (!unquoted) continue;
+            const expanded = unquoted.replace(/\$\{(?:\.|basedir)\}/g, baseDir);
+            paths.push(path.resolve(baseDir, expanded));
+        }
+    }
+    return paths;
+}
+
+async function declaresStandalone(filePath: string, visited = new Set<string>()): Promise<boolean> {
+    const resolved = path.resolve(filePath);
+    if (visited.has(resolved)) return false;
+    visited.add(resolved);
+    let text: string;
+    try {
+        const uri = vscode.Uri.file(resolved);
+        const stat = await vscode.workspace.fs.stat(uri);
+        if (!(stat.type & vscode.FileType.File)) return false;
+        text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
+    } catch {
+        return false;
+    }
+    if (/^\s*-standalone\s*[:=]/m.test(text)) return true;
+    for (const included of parseIncludedPaths(text, path.dirname(resolved))) {
+        if (await declaresStandalone(included, visited)) return true;
+    }
+    return false;
+}
+
 /**
  * Mirrors Bndtools `StandaloneBndrun.isStandalone`: a `.bndrun` file is standalone when it
- * declares a `-standalone` header or has no enclosing `cnf` directory in any parent folder.
+ * declares a `-standalone` header (directly or via `-include`) or has no enclosing `cnf`
+ * directory in any parent folder.
  */
 export async function isStandaloneBndrun(uri: vscode.Uri): Promise<boolean> {
     if (uri.scheme !== 'file' || !uri.fsPath.endsWith('.bndrun')) return false;
     try {
         const stat = await vscode.workspace.fs.stat(uri);
         if (!(stat.type & vscode.FileType.File)) return false;
-        const text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
-        if (/^\s*-standalone\s*[:=]/m.test(text)) return true;
     } catch {
         return false;
     }
+    if (await declaresStandalone(uri.fsPath)) return true;
     let dir = path.dirname(path.resolve(uri.fsPath));
     while (true) {
         try {
@@ -769,7 +813,9 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
         refreshTimer = setTimeout(() => provider.refresh(), 500);
     };
     const refreshIfTrackedBndrun = (uri: vscode.Uri) => {
-        if (provider.workspaces.some(root => root.toString() === uri.toString())) scheduleRefresh();
+        if (provider.workspaces.some(root => root.toString() === uri.toString() || isBndrunUri(root.toString()))) {
+            scheduleRefresh();
+        }
     };
     const resolveBndrunTarget = (arg?: unknown): vscode.Uri | undefined => {
         if (arg instanceof vscode.Uri) return arg;

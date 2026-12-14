@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.1 (Unreleased)
+
+### Fixed
+- Standalone `.bndrun` files inside a bnd workspace (including files that inherit `-standalone` transitively through `-include`) now resolve their own standalone repositories instead of the enclosing workspace's repositories (`bndtools/bnd#7592`), are detected as standalone when following the active editor, and refresh when an included `.bndrun` file changes.
+
 ## 0.35.0 (Unreleased)
 
 ### Added
