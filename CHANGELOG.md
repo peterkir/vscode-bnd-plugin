@@ -1,9 +1,18 @@
 # Changelog
 
+## 0.37.0 (Unreleased)
+
+### Added
+- **bnd Explorer** now automatically reveals and selects the active workspace file when opened (for example via Quick Open / `Cmd+P` or switching editor tabs) while the bnd Explorer view is visible, without stealing focus from the editor. Respects VS Code's `explorer.autoReveal` setting and `bnd.explorer.exclude`.
+
 ## 0.36.0 (Unreleased)
 
 ### Added
+- **Expand Repositories with Matches** (`+`) button in the Repositories search header; shown while a filter or Advanced Search is active.
 - **Reload Bnd Workspace** button (`$(sync)`) in the bnd explorer title bar. It refreshes the explorer, restarts the language server and, when the Java extension is installed, updates the Java project configuration of every `bnd.bnd` (clears its "build file has been changed" message).
+
+### Changed
+- The Eclipse features toggle in the Repositories search header now uses a circled capital **F** icon (struck through while features are hidden).
 
 ## 0.35.1 (Unreleased)
 

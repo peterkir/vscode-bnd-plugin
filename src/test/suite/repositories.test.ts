@@ -169,6 +169,13 @@ suite('Repositories view', () => {
             assert.deepStrictEqual(versions.map(node => provider.getTreeItem(node).label), ['2.0.0', '1.0.0']);
             assert.strictEqual(provider.getTreeItem(versions[0]).command?.command, 'bnd.repositories.openJar');
 
+            assert.strictEqual(provider.getTreeItem(repos[1]).id, undefined);
+            provider.expandMatches();
+            const expandedItem = provider.getTreeItem(repos[1]);
+            assert.match(String(expandedItem.id), /\|1$/);
+            provider.expandMatches();
+            assert.notStrictEqual(provider.getTreeItem(repos[1]).id, expandedItem.id);
+
             provider.setFilter('a');
             assert.strictEqual(provider.filter, 'a');
             provider.setSearch({ namespace: 'osgi.wiring.package', filter: '(osgi.wiring.package=x)', label: 'package x' });

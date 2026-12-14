@@ -18,6 +18,59 @@ export function nodeFor(uri: vscode.Uri, directory: boolean): FileNode {
     return { uri, directory, root, name: root ? folder!.name : path.posix.basename(uri.path) };
 }
 
+export function uriForTabInput(input: unknown): vscode.Uri | undefined {
+    if (!input || typeof input !== 'object') return undefined;
+    if ('uri' in input && (input as { uri?: unknown }).uri instanceof vscode.Uri) {
+        return (input as { uri: vscode.Uri }).uri;
+    }
+    if ('modified' in input && (input as { modified?: unknown }).modified instanceof vscode.Uri) {
+        return (input as { modified: vscode.Uri }).modified;
+    }
+    return undefined;
+}
+
+export function activeEditorUri(): vscode.Uri | undefined {
+    return uriForTabInput(vscode.window.tabGroups.activeTabGroup?.activeTab?.input)
+        ?? vscode.window.activeTextEditor?.document.uri;
+}
+
+export function isExcludedUri(uri: vscode.Uri, folder: vscode.WorkspaceFolder, excluded: ReadonlySet<string>): boolean {
+    const relative = path.posix.relative(folder.uri.path, uri.path);
+    if (!relative || relative.startsWith('..')) return false;
+    return relative.split('/').some(segment => excluded.has(segment));
+}
+
+export interface ExplorerAutoRevealTarget {
+    readonly visible: boolean;
+    readonly selection: readonly FileNode[];
+    reveal(element: FileNode, options?: { select?: boolean; focus?: boolean; expand?: boolean | number }): Thenable<void>;
+}
+
+/**
+ * Reveals an opened workspace file in the bnd Explorer when the view is visible and
+ * `explorer.autoReveal` is enabled, keeping focus in the editor.
+ */
+export async function revealActiveUri(
+    view: ExplorerAutoRevealTarget,
+    uri: vscode.Uri | undefined,
+    getWorkspaceFolder: (uri: vscode.Uri) => vscode.WorkspaceFolder | undefined = vscode.workspace.getWorkspaceFolder,
+    autoRevealEnabled: () => boolean = () => vscode.workspace.getConfiguration('explorer').get<boolean | string>('autoReveal', true) !== false,
+    excludedNames: (uri: vscode.Uri) => readonly string[] = target =>
+        vscode.workspace.getConfiguration('bnd.explorer', target).get<string[]>('exclude', ['.git', 'node_modules']),
+): Promise<boolean> {
+    if (!uri || !view.visible || !autoRevealEnabled()) return false;
+    const folder = getWorkspaceFolder(uri);
+    if (!folder || folder.uri.toString() === uri.toString()) return false;
+    if (isExcludedUri(uri, folder, new Set(excludedNames(folder.uri)))) return false;
+    if (view.selection.length === 1 && view.selection[0].uri.toString() === uri.toString()) return false;
+    try {
+        await view.reveal(nodeFor(uri, false), { select: true, focus: false });
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 /** Explorer-style unique name: "a copy.txt", "a copy 2.txt". */
 export function copyName(name: string, attempt: number): string {
     const dot = name.lastIndexOf('.');
@@ -197,6 +250,9 @@ export function registerExplorerView(context: vscode.ExtensionContext, onRefresh
         provider.refresh();
         await view.reveal(nodeFor(uri, directory), { select: true, focus: true }).then(undefined, () => undefined);
     };
+    const revealActive = (uri: vscode.Uri | undefined = activeEditorUri()): void => {
+        void revealActiveUri(view, uri);
+    };
     const run = <T extends unknown[]>(action: (...args: T) => Promise<unknown> | unknown) => async (...args: T) => {
         try { await action(...args); }
         catch (error) { void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error)); }
@@ -244,6 +300,12 @@ export function registerExplorerView(context: vscode.ExtensionContext, onRefresh
         vscode.workspace.onDidChangeWorkspaceFolders(() => provider.refresh()),
         vscode.workspace.onDidChangeConfiguration(event => {
             if (event.affectsConfiguration('bnd.explorer')) provider.refresh();
+        }),
+        vscode.window.onDidChangeActiveTextEditor(editor => revealActive(editor?.document.uri)),
+        vscode.window.tabGroups.onDidChangeTabs(() => revealActive()),
+        vscode.window.tabGroups.onDidChangeTabGroups(() => revealActive()),
+        view.onDidChangeVisibility(event => {
+            if (event.visible) revealActive();
         }),
         vscode.commands.registerCommand('bnd.explorer.refresh', () => {
             provider.refresh();
@@ -369,5 +431,6 @@ export function registerExplorerView(context: vscode.ExtensionContext, onRefresh
             await vscode.commands.executeCommand('vscode.diff', items[0].uri, items[1].uri, `${items[0].name} ↔ ${items[1].name}`);
         })),
     );
+    if (view.visible) revealActive();
     return provider;
 }
