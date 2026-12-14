@@ -320,6 +320,7 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
     private filterText: string | undefined;
     private searchQuery: AdvancedSearch | undefined;
     private featuresShown = true;
+    private expandEpoch = 0;
     private pinnedState = true;
     private standaloneUris: vscode.Uri[] = [];
     private followedBndrun: vscode.Uri | undefined;
@@ -353,6 +354,12 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
 
     setShowFeatures(show: boolean): void {
         this.featuresShown = show;
+        this.refresh();
+    }
+
+    /** Re-renders repositories with matches expanded; the changing item id discards the user's collapse state. */
+    expandMatches(): void {
+        this.expandEpoch++;
         this.refresh();
     }
 
@@ -572,6 +579,7 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
                 const repo = node.repo;
                 const item = new vscode.TreeItem(repo.title || repo.name,
                     node.results || this.filterText ? expanded : expandable);
+                if (this.expandEpoch) item.id = `${node.ws}|${repo.index}|${repo.name}|${this.expandEpoch}`;
                 item.iconPath = new vscode.ThemeIcon(repo.status ? 'warning'
                     : repo.kind === 'workspace' ? 'folder-library' : repo.remote ? 'cloud' : 'repo');
                 item.description = [repo.kind === 'workspace' ? 'Workspace' : '', ...repo.tags.map(tag => `#${tag}`)]
@@ -881,6 +889,7 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
             await vscode.commands.executeCommand(`${repositoriesSearchViewId}.focus`);
             searchView.expandAdvanced();
         }),
+        vscode.commands.registerCommand('bnd.repositories.expandMatches', () => provider.expandMatches()),
         vscode.commands.registerCommand('bnd.repositories.showFeatures', () => provider.setShowFeatures(true)),
         vscode.commands.registerCommand('bnd.repositories.hideFeatures', () => provider.setShowFeatures(false)),
         vscode.commands.registerCommand('bnd.repositories.goOffline', run(() => setOffline(true))),

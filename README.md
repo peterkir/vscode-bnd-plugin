@@ -122,7 +122,8 @@ The Java language server also closes the deleted workspace's remote server, so i
 
   ![Advanced Search result for package org.osgi.service.component in range [1.5,2)](docs/images/repositories-search.png)
 
-- **Hide Eclipse Features** / **Show Eclipse Features** (eye button in the Filter Repositories header) toggles Eclipse features in the tree and in search results.
+- **Hide Eclipse Features** / **Show Eclipse Features** (circled **F** button in the Filter Repositories header, struck through while features are hidden) toggles Eclipse features in the tree and in search results.
+- **Expand Repositories with Matches** (**+** button, shown while a filter or Advanced Search is active) expands every repository that contains matches, also after you collapsed them.
 - **Standalone `.bndrun` repositories & Pinning**: run **Show Repositories (standalone)** from a `.bndrun` editor toolbar, Explorer / bnd Explorer context menu, or Command Palette to browse the repositories of a standalone `.bndrun` (without a Workspace repository), including standalone `.bndrun` files located inside a bnd workspace or inheriting `-standalone` via `-include`. Use **Close Standalone Repositories** on the root node to remove it. Use **Pin / Unpin Repositories View** in the view title bar to keep the current roots (default) or follow the active standalone `.bndrun` editor when unpinned; both pin state and shown standalone `.bndrun` files persist per workspace.
 - **Refresh**, **Collapse All**, and **Work Offline** / **Work Online** in the view title.
 - **Add Bundles to Repository...** on writable repositories, or drop JAR files from the Explorer onto them. **Download Repository Content** fetches remote repositories, bundles, or versions into the local cache.
