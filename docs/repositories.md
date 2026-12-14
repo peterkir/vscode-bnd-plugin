@@ -53,7 +53,7 @@ The view requires a trusted workspace and the Java language server, because repo
 
 ### Standalone `.bndrun` files and pinning
 
-Matching the Bndtools Eclipse Repositories view (`bndtools/bnd#7578`), the view can also show the repositories of standalone `.bndrun` files (files declaring `-standalone` or located outside a bnd workspace without a parent `cnf` folder). Standalone roots have no **Workspace** repository.
+Matching the Bndtools Eclipse Repositories view (`bndtools/bnd#7578`), the view can also show the repositories of standalone `.bndrun` files (files declaring `-standalone` directly or via `-include`, even inside a bnd workspace, or located outside a bnd workspace without a parent `cnf` folder). Standalone roots have no **Workspace** repository and do not inherit the enclosing workspace's repositories.
 
 - Run **Show Repositories (standalone)** from the `.bndrun` editor toolbar, the Explorer / bnd Explorer context menu, or the Command Palette to add and focus a `.bndrun` root in the Repositories view. Use **Close Standalone Repositories** on that root to remove it.
 - Use **Pin / Unpin Repositories View** in the view title bar to control editor tracking. The view starts pinned; when unpinned, activating an editor for a standalone `.bndrun` automatically follows its repositories while ignoring other editors.
