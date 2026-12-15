@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.37.1 (Unreleased)
+
+### Changed
+- Bundled language server JARs rebuilt from bnd `master` (`2ffd533506`), see `server/bundled-jars.json`.
+
 ## 0.37.0 (Unreleased)
 
 ### Added
