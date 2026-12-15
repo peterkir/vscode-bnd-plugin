@@ -483,7 +483,7 @@ gh run watch "$RELEASE_RUN_ID" --exit-status
 gh release view "v$VERSION"
 ```
 
-Stop if any check fails. Push only the intended tag, not `--tags`. Do not move an already published tag.
+Stop if any check fails. Push only the intended tag, not `--tags`. Do not move an already published tag. The repository skill `.github/skills/create-release/SKILL.md` encodes this procedure for AI agents (including re-syncing the bundled JARs when the watchdog cannot open its PR).
 
 `.github/workflows/release.yml` triggers on every `v*` tag and runs three jobs:
 

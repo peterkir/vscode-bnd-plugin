@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.2
+
+### Changed
+- Bundled language server JARs rebuilt from upstream `bndtools/bnd` `master` (`2ffd533506`, includes the standalone `.bndrun` repositories fix `bndtools/bnd#7592`), see `server/bundled-jars.json`. The lock no longer points at a fork, so the version can be released.
+- Added the `create-release` agent skill (`.github/skills/create-release/SKILL.md`) documenting the release procedure.
+
 ## 0.37.1 (Unreleased)
 
 ### Fixed
