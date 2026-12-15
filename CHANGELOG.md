@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.37.1 (Unreleased)
+
+### Fixed
+- Windows test runs: path assertions in the CLI and Java inspection suites no longer fail on the lower-case drive letter that `Uri.fsPath` returns.
+
 ## 0.37.0 (Unreleased)
 
 ### Added
