@@ -8,6 +8,11 @@ export interface FakeTerminal {
 
 export type Answer<T> = (items: readonly T[]) => T | readonly T[] | undefined;
 
+/** `Uri.fsPath` lowercases the Windows drive letter, so compare paths case-insensitively there. */
+const comparable = (value: string) => (process.platform === 'win32' ? value.toLowerCase() : value);
+export const samePath = (actual: string | undefined, expected: string) => comparable(actual ?? '') === comparable(expected);
+export const startsWithPath = (actual: string | undefined, prefix: string) => comparable(actual ?? '').startsWith(comparable(prefix));
+
 /** Replaces the interactive parts of `vscode.window` so the bnd-cli: commands can run unattended. */
 export class Interaction {
     readonly terminals: FakeTerminal[] = [];
