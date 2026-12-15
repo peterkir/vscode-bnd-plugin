@@ -75,7 +75,7 @@ suite('Java runtime inspection', () => {
                 { uri: vscode.Uri.file(filePath), name: 'file', index: 2 },
                 { uri: vscode.Uri.file(existingDir), name: 'ws', index: 3 },
             ];
-            assert.strictEqual(resolveServerCwd(folders, fallbackDir), existingDir);
+            assert.strictEqual(resolveServerCwd(folders, fallbackDir), vscode.Uri.file(existingDir).fsPath);
             assert.strictEqual(fs.existsSync(fallbackDir), false);
 
             assert.strictEqual(resolveServerCwd([], fallbackDir), fallbackDir);

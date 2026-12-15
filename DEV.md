@@ -267,6 +267,8 @@ CI also downloads the bnd CLI with `node scripts/bndCli.mjs <snapshot|rc|release
 
 If Windows reports that tests require no other running Code instance, close other instances or set `VSCODE_EXECUTABLE_PATH` to a separate test installation's executable. An update-in-progress or blocked test host is a blocker, not a passing test run.
 
+The `-runee` test `finds configured Java runtime for -runee` needs a Java 17 home from `java.configuration.runtimes`, `bnd.cli.javaExecutable`, or `JAVA_HOME`; a bare `java` on `PATH` is not resolved to a home. Set `JAVA_HOME` to a JDK 17 before `npm test`.
+
 ### Manual Verification in Extension Development Host
 
 Launch the workspace configured by `BND_SAMPLE_WORKSPACE` using the command above, then open its `.bnd` and `.bndrun` files in the Extension Development Host and test:
