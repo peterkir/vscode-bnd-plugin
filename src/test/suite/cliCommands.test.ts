@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { Interaction } from './interaction';
+import { Interaction, samePath, startsWithPath } from './interaction';
 
 type Answer<T> = (items: readonly T[]) => T | readonly T[] | undefined;
 const first = <T>(items: readonly T[]) => items[0];
@@ -218,8 +218,8 @@ suite('bnd-cli: commands', function () {
         ui.dialogs.push([vscode.Uri.file(javaHome)]);
         await run('bnd.cli.version');
         assert.strictEqual(await ui.command(), 'bnd version');
-        assert.strictEqual(ui.terminals[0].options.env!.JAVA_HOME, javaHome);
-        assert.ok(vscode.workspace.getConfiguration('bnd').get<string>('cli.javaExecutable', '').startsWith(javaHome));
+        assert.ok(samePath(ui.terminals[0].options.env!.JAVA_HOME ?? undefined, javaHome), String(ui.terminals[0].options.env!.JAVA_HOME));
+        assert.ok(startsWithPath(vscode.workspace.getConfiguration('bnd').get<string>('cli.javaExecutable', ''), javaHome));
     });
 
     test('stops without a runtime when the prompt is dismissed or the folder has no Java', async () => {
@@ -240,7 +240,7 @@ suite('bnd-cli: commands', function () {
         ui.buttons.push('Select Java Runtime...');
         ui.dialogs.push([vscode.Uri.file(javaHome)]);
         await run('bnd.cli.selectJavaRuntime');
-        assert.ok(vscode.workspace.getConfiguration('bnd').get<string>('cli.javaExecutable', '').startsWith(javaHome));
+        assert.ok(startsWithPath(vscode.workspace.getConfiguration('bnd').get<string>('cli.javaExecutable', ''), javaHome));
 
         ui.messages.length = 0;
         const empty = path.join(temporary, 'empty');

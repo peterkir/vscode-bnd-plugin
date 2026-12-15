@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as vscode from 'vscode';
+import { samePath } from './interaction';
 import {
     DocumentSymbol as ProtocolDocumentSymbol,
     Executable,
@@ -75,7 +76,7 @@ suite('Java runtime inspection', () => {
                 { uri: vscode.Uri.file(filePath), name: 'file', index: 2 },
                 { uri: vscode.Uri.file(existingDir), name: 'ws', index: 3 },
             ];
-            assert.strictEqual(resolveServerCwd(folders, fallbackDir), existingDir);
+            assert.ok(samePath(resolveServerCwd(folders, fallbackDir), existingDir));
             assert.strictEqual(fs.existsSync(fallbackDir), false);
 
             assert.strictEqual(resolveServerCwd([], fallbackDir), fallbackDir);
