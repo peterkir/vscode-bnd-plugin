@@ -117,13 +117,15 @@ The **Repositories** view is a port of the bndtools Eclipse view. It lists one r
 Deleting a workspace or its `cnf/build.bnd` clears its repository tree automatically, including offline state and stale nodes. Deleted folders disappear from the bnd Explorer without missing-directory errors.
 The Java language server also closes the deleted workspace's remote server, so its `cnf/cache/remotews` port registrations are not recreated.
 
-- **Filter** is a text box in the collapsed **Filter Repositories** header above the tree (expand it with its arrow); it matches bundle symbolic names as you type (`*` and `?` wildcards; the text is matched anywhere in the name).
+- **Filter** is a text box in the collapsed **Filter Repositories** header above the tree (expand it with its arrow); it matches bundle symbolic names as you type (`*` and `?` wildcards; the text is matched anywhere in the name). Only repositories that contain matches start expanded.
 - **Advanced Search** opens with the chevron in front of the filter box or the magnifier button in the header title. Choose **Package**, **Service**, or **Other**; the fields below follow the selection (package and optional version range, service name, or namespace and LDAP filter). It finds providers in repositories that implement the OSGi Repository API.
 
   ![Advanced Search result for package org.osgi.service.component in range [1.5,2)](docs/images/repositories-search.png)
 
 - **Hide Eclipse Features** / **Show Eclipse Features** (circled **F** button in the Filter Repositories header, struck through while features are hidden) toggles Eclipse features in the tree and in search results.
-- **Expand Repositories with Matches** (**+** button, shown while a filter or Advanced Search is active) expands every repository that contains matches, also after you collapsed them.
+- **Expand Repositories with Matches** (**+** button, shown while a filter or Advanced Search is active) expands the roots and every repository that contains matches, also after you collapsed them; repositories without matches stay collapsed. Features in the tree use the same circled **F** icon.
+
+  ![Filter after Collapse All and Expand Repositories with Matches](docs/images/repositories-expand.png)
 - **Standalone `.bndrun` repositories & Pinning**: run **Show Repositories (standalone)** from a `.bndrun` editor toolbar, Explorer / bnd Explorer context menu, or Command Palette to browse the repositories of a standalone `.bndrun` (without a Workspace repository), including standalone `.bndrun` files located inside a bnd workspace or inheriting `-standalone` via `-include`. Use **Close Standalone Repositories** on the root node to remove it. Use **Pin / Unpin Repositories View** in the view title bar to keep the current roots (default) or follow the active standalone `.bndrun` editor when unpinned; both pin state and shown standalone `.bndrun` files persist per workspace.
 - **Refresh**, **Collapse All**, and **Work Offline** / **Work Online** in the view title.
 - **Add Bundles to Repository...** on writable repositories, or drop JAR files from the Explorer onto them. **Download Repository Content** fetches remote repositories, bundles, or versions into the local cache.

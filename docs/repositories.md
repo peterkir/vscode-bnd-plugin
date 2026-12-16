@@ -63,9 +63,12 @@ Matching the Bndtools Eclipse Repositories view (`bndtools/bnd#7578`), the view 
 
 A collapsed **Filter Repositories** header sits above the repository tree; expand it with its arrow or the magnifier button in its title.
 
-- **Filter** (the text box) matches bundle symbolic names as you type. `*` and `?` are wildcards, and the text is matched anywhere in the name. Clear the box to remove the filter.
+- **Filter** (the text box) matches bundle symbolic names as you type. `*` and `?` are wildcards, and the text is matched anywhere in the name. Clear the box to remove the filter. Only repositories that contain matches start expanded; the others stay collapsed.
 - **Advanced Search** opens with the chevron in front of the box. The first line then selects **Package**, **Service**, or **Other**, and the fields below depend on the selection: package name and optional version range, service interface name, or namespace and LDAP filter. The search runs while you type or when you press Enter; collapse the chevron to return to the filter.
-- Use the **Hide Eclipse Features** / **Show Eclipse Features** (eye) button in the Filter Repositories header to hide or show Eclipse features in the tree and in search results.
+- **Expand Repositories with Matches** (**+** button) is shown while a filter or Advanced Search is active. It expands the roots and every repository with matches, also after you collapsed them (for example with **Collapse All**), and leaves repositories without matches collapsed.
+- Use the **Hide Eclipse Features** / **Show Eclipse Features** (circled **F**, struck through while features are hidden) button in the Filter Repositories header to hide or show Eclipse features in the tree and in search results. Features in the tree use the same circled **F** icon.
+
+![Filter org.apache.felix.gogo* after Collapse All and Expand Repositories with Matches: only Maven Central and Eclipse-4_30-2023-12 are expanded]({{ '/images/repositories-expand.png' | relative_url }})
 
 Advanced Search finds providers of a package, a service, or any namespace and LDAP filter in repositories that implement the OSGi Repository API. Feature results stay expandable, and member tooltips show requirement filters and optional status.
 

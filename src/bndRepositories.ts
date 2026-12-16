@@ -502,18 +502,20 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
                 const repos = array<RepoInfo>(listing.repositories);
                 if (!this.searchQuery) {
                     if (!this.filterText) return repos.map(repo => ({ type: 'repo', ws: node.ws, repo }));
-                    // Prefetch so that only repositories with matches start expanded.
-                    return Promise.all(repos.map(async (repo): Promise<RepoNode> => {
-                        try {
-                            const listing = await this.execute('bnd.repositories.bundles',
-                                this.repoRequest({ ws: node.ws, repo }, { filter: this.filterText }));
+                    // Check matches in the background so one slow repository cannot block the list.
+                    const filter = this.filterText;
+                    const repoNodes = repos.map((repo): Extract<RepoNode, { type: 'repo' }> => ({ type: 'repo', ws: node.ws, repo }));
+                    for (const repoNode of repoNodes) {
+                        void this.execute('bnd.repositories.bundles', this.repoRequest(repoNode, { filter })).then(listing => {
+                            if (this.filterText !== filter) return;
                             const count = array<BundleInfo>(listing.bundles).length
                                 + (this.featuresShown ? array<FeatureInfo>(listing.features).length : 0);
-                            return { type: 'repo', ws: node.ws, repo, listing, matched: count > 0 };
-                        } catch {
-                            return { type: 'repo', ws: node.ws, repo };
-                        }
-                    }));
+                            repoNode.listing = listing;
+                            repoNode.matched = count > 0;
+                            this.changed.fire(repoNode);
+                        }, () => undefined);
+                    }
+                    return repoNodes;
                 }
                 const found = await this.execute('bnd.repositories.search',
                     { workspace: node.ws, namespace: this.searchQuery.namespace, filter: this.searchQuery.filter });
@@ -586,6 +588,7 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
         switch (node.type) {
             case 'workspace': {
                 const item = new vscode.TreeItem(node.label, expanded);
+                if (this.expandEpoch) item.id = `${node.ws}|root|${this.expandEpoch}`;
                 item.iconPath = new vscode.ThemeIcon(node.standalone ? 'file-code' : 'root-folder');
                 if (node.standalone) item.description = 'standalone';
                 item.tooltip = vscode.Uri.parse(node.ws).fsPath;
@@ -596,7 +599,7 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
                 const repo = node.repo;
                 const item = new vscode.TreeItem(repo.title || repo.name,
                     node.results || node.matched ? expanded : expandable);
-                if (this.expandEpoch && (node.results || node.matched)) item.id = `${node.ws}|${repo.index}|${repo.name}|${this.expandEpoch}`;
+                if (this.filterText || node.results) item.id = `${node.ws}|${repo.index}|${repo.name}|${this.expandEpoch}|${node.results || node.matched ? 1 : 0}`;
                 item.iconPath = new vscode.ThemeIcon(repo.status ? 'warning'
                     : repo.kind === 'workspace' ? 'folder-library' : repo.remote ? 'cloud' : 'repo');
                 item.description = [repo.kind === 'workspace' ? 'Workspace' : '', ...repo.tags.map(tag => `#${tag}`)]
