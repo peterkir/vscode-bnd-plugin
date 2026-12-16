@@ -1,15 +1,15 @@
 {
-  "repository": "https://github.com/bndtools/bnd",
-  "branch": "",
-  "updated": "2026-12-15",
+  "repository": "git@github.com:bndtools/bnd.git",
+  "branch": "bug-lsp-standalone-here",
+  "updated": "2026-12-16",
   "jars": {
     "biz.aQute.bnd.lsp.jar": {
-      "sha256": "36be0beb0e1bdca9688479d63bd932f79a4451d1c4744cedb6bb3dcc3c4965cf",
-      "size": 13174522,
+      "sha256": "a00aa531ed3c5c799c065dab702f52c2912e726d38539f80609c5e0cb4111502",
+      "size": 13177563,
       "Bundle-SymbolicName": "biz.aQute.bnd.lsp",
-      "Bundle-Version": "7.6.0.202612151244",
-      "Git-SHA": "2ffd533506ca975d2254182c6c3aa66dd33c53d1",
-      "Git-Descriptor": "2ffd53350"
+      "Bundle-Version": "7.6.0.202612161844",
+      "Git-SHA": "479830de1b526387e9c8292471aba693ff97f6ae",
+      "Git-Descriptor": "7.6.0.DEV-188-g479830de1"
     },
     "jdtls/org.bndtools.jdtls.adapter.jar": {
       "sha256": "0f6bcc87e5552a3757fa6ec3cc3545abf1a60ef59c70548829fc8fda7177db8b",

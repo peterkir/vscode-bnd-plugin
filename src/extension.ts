@@ -44,6 +44,7 @@ import { registerDependencyCheck } from './dependencyCheck';
 import { cmdSelectServerJar, refreshServerJar, resolveServerJar } from './serverJar';
 import { BuildInfo, presentServerStatus, presentVersions, ServerKind, ServerStatus } from './serverStatus';
 import { ProtocolResyncStream } from './serverStream';
+import { registerWorkspacePrompt } from './workspacePrompt';
 
 let client: LanguageClient | undefined;
 let clientReady: Promise<void> | undefined;
@@ -662,6 +663,7 @@ export function activate(context: vscode.ExtensionContext): BndExtensionApi {
 
     // Register bnd CLI commands
     registerCliCommands(context);
+    registerWorkspacePrompt(context);
     return {
         getServerStatus: () => serverStatus,
         getParallelEclipse: () => eclipse.getDetected(),

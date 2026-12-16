@@ -28,7 +28,7 @@ The extension recognizes the file types `.bnd`, `.bndrun`, and `.mvn` (Maven coo
 
 ## Step 1: Open or create a workspace
 
-**You already have a bnd workspace.** Use **File > Open Folder...** and select the folder that contains `cnf/build.bnd`. A folder one level deeper, for example an examples directory, is not treated as its own workspace; the workspace root must be the VS Code folder itself.
+**You already have a bnd workspace.** Use **File > Open Folder...** and select the folder that contains `cnf/build.bnd`. A folder one level deeper, for example an examples directory, is not treated as its own workspace; the workspace root must be the VS Code folder itself. If you open a non-standalone `.bnd` or `.bndrun` file from a subfolder or parent folder before loading its enclosing bnd workspace, the extension offers to **Add to Workspace** or **Open Workspace** for the directory containing `cnf` and switches to the **bnd** Activity Bar view. Files that declare `-standalone` (directly or via `-include`) work without loading a workspace.
 
 **You start from scratch.** Open an empty folder and select the **bnd** icon in the Activity Bar. Choose **Create New Workspace From Template** and follow the [Workspace wizards]({{ '/workspace-wizards/' | relative_url }}) page.
 

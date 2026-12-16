@@ -68,7 +68,9 @@ Hover over any instruction keyword, OSGi header, or macro name to see:
 
 ![Hover documentation for -buildpath](docs/images/hover.png)
 
-With the Java language server, hovering over an `-include` instruction or its value lists the included files as links that open them in an editor; files that do not exist are marked. Select text containing macros, for example `${fms-home}/fcc_base`, and hover over the selection to see its value evaluated in the context of the file (the `.bndrun`, project, or workspace). Selection evaluation requires workspace trust; it uses the saved contents of the file.
+With the Java language server, hovering over an `-include` instruction or its value lists the included files as links that open them in an editor (including `${.}` and standalone files without a workspace); files that do not exist are marked, and Go to Definition (`F12`) jumps to included files as well. Select text containing macros, for example `${fms-home}/fcc_base`, and hover over the selection to see its value evaluated in the context of the file (the `.bndrun`, project, or workspace). Selection evaluation requires workspace trust; it uses the saved contents of the file.
+
+When you open a `.bnd` or `.bndrun` file that does not declare `-standalone` (neither directly nor in an `-include`d file) and its enclosing bnd workspace (the nearest ancestor folder containing `cnf/build.bnd`) is not loaded as a VS Code workspace folder, the extension asks whether to **Add to Workspace** or **Open Workspace** and switches to the **bnd** Activity Bar view. Standalone files work without loading a workspace.
 ### Diagnostics and Quick Fixes
 
 In `java` server mode, the bundled language server reports bnd build, run, and verification problems inline and offers quick fixes (`Ctrl+.`) for:

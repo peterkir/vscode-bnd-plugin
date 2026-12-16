@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.38.0 (Unreleased)
+
+### Added
+- Opening a `.bnd` or `.bndrun` file that does not declare `-standalone` (directly or via `-include`) inside an unloaded enclosing bnd workspace (`cnf/build.bnd` in an ancestor directory) now prompts to **Add to Workspace** or **Open Workspace** for the parent directory containing `cnf`, and switches to the **bnd** Activity Bar view.
+
+### Fixed
+- Bundled Java language server (`bndtools/bnd#7602`): `${.}` is now expanded to the document directory (matching bnd's `UTF8Properties.replaceHere`) in `-include` hovers, macro hovers, `-include` Go to Definition, and macro evaluation — including in standalone `.bndrun` and `.bnd` files without a loaded workspace. Resolved `-include` paths normalize `..` segments, strip `-`/`~` prefixes in Go to Definition, and macro completion offers `${.}` and uses standalone processors when no workspace is loaded.
+
 ## 0.37.3
 
 ### Fixed

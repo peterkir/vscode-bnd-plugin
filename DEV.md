@@ -561,6 +561,8 @@ Confirm `klibio.bnd@<expected-version>` in the listing, then perform the smoke t
 | Area | Test Steps | Expected Result |
 |---|---|---|
 | Activation | Open any `bnd.bnd` or `launch.bndrun` | Status bar shows bnd LSP activating; syntax highlighting applied |
+| Workspace Load Prompt | Open a non-standalone `.bnd`/`.bndrun` inside an unloaded `cnf/build.bnd` workspace | Prompt offers **Add to Workspace** / **Open Workspace** and switches to **bnd** activity; standalone files (direct or via `-include`) do not prompt |
+| Standalone `${.}` Hover | Hover `${.}` on `-include` in a standalone `.bndrun` without a workspace | Hover shows live evaluation for `${.}` and links resolved included files |
 | IntelliSense | Type `-run` + `Ctrl+Space` | Completion items with bnd doc snippets appear |
 | Hover | Hover over `-buildpath:` | Hover tooltip renders with description and example |
 | LSP Commands | `Ctrl+Shift+P` → `bnd: Restart Language Server` | Server restarts cleanly without errors |
