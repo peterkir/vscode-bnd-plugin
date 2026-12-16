@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.37.3 (Unreleased)
+## 0.37.3
 
 ### Fixed
 - With a filter active, only repositories that contain matches start expanded (matches are checked in the background, so a slow repository does not block the list); **Expand Repositories with Matches** no longer expands repositories without matches and also reopens collapsed workspace roots.
