@@ -129,6 +129,7 @@ suite('Repositories view', () => {
                     case repositoriesListCommand:
                         return { offline: true, repositories: [{ ...repo, index: 0, name: 'ws', kind: 'workspace', writable: false }, repo] };
                     case 'bnd.repositories.bundles':
+                        if (request.filter === 'none') return { bundles: [], features: [] };
                         return request.repo === 0
                             ? { bundles: [{ bsn: 'p.api', project: 'p' }, { bsn: 'p.impl', project: 'p' }], features: [] }
                             : { bundles: [{ bsn: 'z' }, { bsn: 'a' }], features: [{ id: 'f', version: '1.0.0' }] };
@@ -170,14 +171,25 @@ suite('Repositories view', () => {
             assert.strictEqual(provider.getTreeItem(versions[0]).command?.command, 'bnd.repositories.openJar');
 
             assert.strictEqual(provider.getTreeItem(repos[1]).id, undefined);
-            provider.expandMatches();
-            const expandedItem = provider.getTreeItem(repos[1]);
-            assert.match(String(expandedItem.id), /\|1$/);
-            provider.expandMatches();
-            assert.notStrictEqual(provider.getTreeItem(repos[1]).id, expandedItem.id);
 
             provider.setFilter('a');
             assert.strictEqual(provider.filter, 'a');
+            const filtered = await provider.getChildren(workspace);
+            assert.ok(filtered.every(node => provider.getTreeItem(node).collapsibleState === vscode.TreeItemCollapsibleState.Expanded));
+            provider.featureIcon = { light: vscode.Uri.file('f-light.svg'), dark: vscode.Uri.file('f-dark.svg') };
+            assert.strictEqual(provider.getTreeItem({ type: 'feature', ws: workspace.type === 'workspace' ? workspace.ws : '',
+                repo: (repos[1] as Extract<typeof repos[number], { type: 'repo' }>).repo, feature: { id: 'f', version: '1' } }).iconPath, provider.featureIcon);
+            provider.setFilter('none');
+            const none = await provider.getChildren(workspace);
+            assert.ok(none.every(node => provider.getTreeItem(node).collapsibleState === vscode.TreeItemCollapsibleState.Collapsed));
+            provider.expandMatches();
+            assert.ok(none.every(node => provider.getTreeItem(node).id === undefined));
+            provider.setFilter('a');
+            const matched = await provider.getChildren(workspace);
+            const firstId = provider.getTreeItem(matched[1]).id;
+            assert.match(String(firstId), /\|\d+$/);
+            provider.expandMatches();
+            assert.notStrictEqual(provider.getTreeItem(matched[1]).id, firstId);
             provider.setSearch({ namespace: 'osgi.wiring.package', filter: '(osgi.wiring.package=x)', label: 'package x' });
             assert.strictEqual(provider.filter, undefined);
             const searched = await provider.getChildren(workspace);

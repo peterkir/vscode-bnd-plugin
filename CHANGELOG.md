@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.3 (Unreleased)
+
+### Fixed
+- With a filter active, only repositories that contain matches start expanded; **Expand Repositories with Matches** no longer expands repositories without matches.
+- Eclipse features in the Repositories view now use the circled **F** icon, like the features toggle.
+
 ## 0.37.2
 
 ### Changed
