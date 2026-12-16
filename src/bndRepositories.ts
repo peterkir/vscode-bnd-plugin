@@ -251,18 +251,22 @@ function parseIncludedPaths(text: string, baseDir: string): string[] {
     return paths;
 }
 
-async function declaresStandalone(filePath: string, visited = new Set<string>()): Promise<boolean> {
+export async function declaresStandalone(filePath: string, visited = new Set<string>(), overrideText?: string): Promise<boolean> {
     const resolved = path.resolve(filePath);
     if (visited.has(resolved)) return false;
     visited.add(resolved);
     let text: string;
-    try {
-        const uri = vscode.Uri.file(resolved);
-        const stat = await vscode.workspace.fs.stat(uri);
-        if (!(stat.type & vscode.FileType.File)) return false;
-        text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
-    } catch {
-        return false;
+    if (overrideText !== undefined) {
+        text = overrideText;
+    } else {
+        try {
+            const uri = vscode.Uri.file(resolved);
+            const stat = await vscode.workspace.fs.stat(uri);
+            if (!(stat.type & vscode.FileType.File)) return false;
+            text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
+        } catch {
+            return false;
+        }
     }
     if (/^\s*-standalone\s*[:=]/m.test(text)) return true;
     for (const included of parseIncludedPaths(text, path.dirname(resolved))) {
