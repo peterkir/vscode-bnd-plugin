@@ -22,11 +22,15 @@ Select the **bnd** icon in the Activity Bar to open the **Repositories** view. I
 
 | Action | Description |
 |--------|-------------|
-| Filter | Shows bundles whose symbolic name contains the text. `*` and `?` work as wildcards. |
+| Filter | Shows bundles whose symbolic name contains the text. `*` and `?` work as wildcards. Only repositories with matches start expanded. |
+| Expand Repositories with Matches (**+**) | Shown while a filter or search is active; expands every repository that has matches and leaves the others collapsed. |
+| Hide / Show Eclipse Features (circled **F**) | Hides or shows Eclipse features in the tree and in search results. |
 | Advanced Search | Finds providers of a package (optionally within a version range such as `[1.0,2.0)`), a service, or any namespace and LDAP filter. |
 | Refresh | Reloads repository indexes. |
 | Collapse All | Collapses the tree. |
 | Work Offline / Work Online | Switches the bnd workspace offline mode. |
+
+![Filter after Collapse All and Expand Repositories with Matches](../docs/images/repositories-expand.png)
 
 ![Advanced Search result for a package in a version range](../docs/images/repositories-search.png)
 

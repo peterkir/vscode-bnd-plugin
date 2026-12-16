@@ -254,7 +254,7 @@ async function wizardScenario() {
             }
             await page.locator('.monaco-editor .codelens-decoration').first().waitFor({ timeout: 120000 }).catch(() => {});
             await runCommand(page, 'bnd: Refresh Repositories');
-            const repositories = page.locator('.pane-header:has-text("Repositories") + .pane-body');
+            const repositories = page.locator('.pane-header:not(:has-text("Filter")):has-text("Repositories") + .pane-body');
             await repositories.locator('.monaco-list-row:has-text("Eclipse Platform")').first().waitFor({ timeout: 900000 }).catch(() => {});
             await sleep(1000);
             await dismissNotifications(page);
@@ -263,19 +263,12 @@ async function wizardScenario() {
                 await runCommand(page, 'View: Close All Editors');
                 await collapseExplorerPane(page);
                 for (let i = 0; i < 6; i++) await runCommand(page, 'View: Increase Current View Size');
-                await runCommand(page, 'bnd: Filter Repositories');
-                const input = page.locator('.quick-input-widget input');
-                await input.waitFor();
-                await input.fill('org.eclipse.e4.*');
-                await page.keyboard.press('Enter');
+                await applyFilter(page, 'org.eclipse.e4.*');
                 await sleep(1000);
-                const platform = repositories.locator('.monaco-list-row:has-text("Eclipse Platform")').first();
-                await platform.locator('.monaco-tl-twistie').click();
                 await repositories.locator('.monaco-list-row[aria-level="3"]').first().waitFor({ timeout: 600000 });
                 await sleep(1000);
-                // Monaco lists are virtualized: scroll with the wheel until the feature row (extensions icon) is rendered.
-                await page.keyboard.press('Escape');
-                const feature = repositories.locator('.monaco-list-row:has(.codicon-extensions):has-text("org.eclipse.e4.rcp")').first();
+                // Monaco lists are virtualized: scroll with the wheel until the feature row (circled F icon) is rendered.
+                const feature = repositories.locator('.monaco-list-row:has([style*="features-"], .codicon-extensions):has-text("org.eclipse.e4.rcp")').first();
                 const box = await repositories.boundingBox();
                 await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
                 for (let i = 0; i < 400 && !(await feature.isVisible().catch(() => false)); i++) {
@@ -283,7 +276,6 @@ async function wizardScenario() {
                     await sleep(120);
                 }
                 await feature.waitFor({ timeout: 30000 });
-                await page.keyboard.press('Escape');
                 await sleep(500);
                 await feature.locator('.monaco-tl-twistie').click();
                 const included = repositories.locator('.monaco-list-row:has-text("Included Bundles")').first();
@@ -334,6 +326,33 @@ async function typeAtEnd(page, text) {
     await page.keyboard.type(text, { delay: 30 });
 }
 
+// The Filter Repositories header is a webview: a filter box plus an Advanced Search form behind its chevron.
+async function searchFrame(page) {
+    const header = page.locator('.pane-header:has-text("Filter Repositories")').first();
+    if ((await header.getAttribute('aria-expanded')) !== 'true') { await header.click(); await sleep(500); }
+    return webviewFrame(page, '#chevron');
+}
+
+async function applyFilter(page, text) {
+    const frame = await searchFrame(page);
+    if ((await frame.locator('#chevron').getAttribute('aria-expanded')) === 'true') await frame.locator('#chevron').click();
+    await frame.locator('#filter').fill(text);
+    await frame.locator('#filter').press('Enter');
+}
+
+async function openAdvancedSearch(page) {
+    const frame = await searchFrame(page);
+    if ((await frame.locator('#chevron').getAttribute('aria-expanded')) !== 'true') await frame.locator('#chevron').click();
+    return frame;
+}
+
+async function clearSearch(page) {
+    const frame = await searchFrame(page);
+    if ((await frame.locator('#chevron').getAttribute('aria-expanded')) === 'true') await frame.locator('#chevron').click();
+    await frame.locator('#filter').fill('');
+    await frame.locator('#filter').press('Enter');
+}
+
 async function webviewFrame(page, selector) {
     // Webviews nest an outer iframe and an #active-frame; several may exist, so find the one containing `selector`.
     const deadline = Date.now() + 120000;
@@ -348,7 +367,7 @@ async function webviewFrame(page, selector) {
 
 async function demoScenario() {
     if (!demoWorkspace) { console.log('BND_DEMO_WORKSPACE not set; skipping editor screenshots.'); return; }
-    const names = ['completions', 'hover', 'effective', 'repositories', 'repositories-search', 'jar-viewer', 'resolution', 'cli-reference', 'launch-codelens', 'quickfix'];
+    const names = ['completions', 'hover', 'effective', 'repositories', 'repositories-expand', 'repositories-search', 'jar-viewer', 'resolution', 'cli-reference', 'launch-codelens', 'quickfix'];
     if (!names.some(wanted)) return;
     const { app, page } = await launch(demoWorkspace);
     const editor = page.locator('.monaco-editor').first();
@@ -382,7 +401,7 @@ async function demoScenario() {
         }
         try {
             await focusBndContainer(page);
-            await page.locator('.pane-header:has-text("Repositories") + .pane-body .monaco-list-row').first().waitFor({ timeout: 600000 });
+            await page.locator('.pane-header:not(:has-text("Filter")):has-text("Repositories") + .pane-body .monaco-list-row').first().waitFor({ timeout: 600000 });
             await sleep(1000);
 
             if (wanted('completions')) {
@@ -438,27 +457,41 @@ async function demoScenario() {
                 await runCommand(page, 'View: Close All Editors');
             }
 
-            if (wanted('repositories') || wanted('resolution')) {
+            if (wanted('repositories') || wanted('repositories-expand') || wanted('resolution')) {
                 await runCommand(page, 'View: Close All Editors');
                 await focusBndContainer(page);
-                const repositories = page.locator('.pane-header:has-text("Repositories") + .pane-body');
+                const repositories = page.locator('.pane-header:not(:has-text("Filter")):has-text("Repositories") + .pane-body');
                 await collapseExplorerPane(page);
                 for (let i = 0; i < 4; i++) await runCommand(page, 'View: Increase Current View Size');
-                await runCommand(page, 'bnd: Filter Repositories');
-                const input = page.locator('.quick-input-widget input');
-                await input.waitFor();
-                await input.fill('org.apache.felix.gogo*');
-                await page.keyboard.press('Enter');
+                await applyFilter(page, 'org.apache.felix.gogo*');
                 await sleep(1000);
-                const central = repositories.locator('.monaco-list-row:has-text("Maven Central")').first();
-                await central.scrollIntoViewIfNeeded();
-                await central.locator('.monaco-tl-twistie').click();
                 const bundle = repositories.locator('.monaco-list-row:has-text("org.apache.felix.gogo.shell")').first();
-                await bundle.waitFor({ timeout: 120000 });
+                await bundle.scrollIntoViewIfNeeded().catch(() => {});
+                await bundle.waitFor({ timeout: 400000 }).catch(async error => {
+                    await page.screenshot({ path: path.join(scratch, 'debug.png') });
+                    console.log(`  debug screenshot: ${path.join(scratch, 'debug.png')}`);
+                    throw error;
+                });
                 await bundle.locator('.monaco-tl-twistie').click();
                 await repositories.locator('.monaco-list-row:has(.codicon-tag)').first().waitFor({ timeout: 60000 });
                 await sleep(800);
                 if (wanted('repositories')) await shot(page, 'repositories', page.locator('.part.sidebar'));
+                if (wanted('repositories-expand')) {
+                    // Collapse everything, then let the + button reopen only the repositories with matches.
+                    await page.locator('.pane-header', { hasText: /^\s*Repositories/ }).first()
+                        .locator('[aria-label^="Collapse All"]').first().click();
+                    await sleep(500);
+                    await page.locator('[aria-label="Expand Repositories with Matches"]').first().click();
+                    await bundle.waitFor({ timeout: 60000 }).catch(async error => {
+                        await page.screenshot({ path: path.join(scratch, 'debug2.png') });
+                        console.log(`  debug screenshot: ${path.join(scratch, 'debug2.png')}`);
+                        throw error;
+                    });
+                    await sleep(800);
+                    await shot(page, 'repositories-expand', page.locator('.part.sidebar'));
+                    await bundle.locator('.monaco-tl-twistie').click();
+                    await repositories.locator('.monaco-list-row:has(.codicon-tag)').first().waitFor({ timeout: 60000 });
+                }
                 if (wanted('resolution')) {
                     await runCommand(page, 'Resolution: Focus on Resolution View');
                     await sleep(500);
@@ -476,32 +509,29 @@ async function demoScenario() {
                     await runCommand(page, 'View: Toggle Maximized Panel');
                     await runCommand(page, 'View: Close Panel');
                 }
-                await runCommand(page, 'bnd: Clear Repository Filter').catch(() => {});
+                await clearSearch(page);
             }
 
             if (wanted('repositories-search')) {
                 await focusBndContainer(page);
                 await collapseExplorerPane(page);
-                await runCommand(page, 'bnd: Advanced Search');
-                await page.locator('.quick-input-widget').waitFor();
-                await page.locator('.quick-input-list .monaco-list-row:has-text("Package")').first().click();
-                await page.locator('.quick-input-widget input').fill('org.osgi.service.component');
-                await page.keyboard.press('Enter');
-                await sleep(400);
-                await page.locator('.quick-input-widget input').fill('[1.5,2)');
-                await page.keyboard.press('Enter');
-                const repositories = page.locator('.pane-header:has-text("Repositories") + .pane-body');
+                const form = await openAdvancedSearch(page);
+                await form.locator('#kind').selectOption('package');
+                await form.locator('#name').fill('org.osgi.service.component');
+                await form.locator('#range').fill('[1.5,2)');
+                await form.locator('#range').press('Enter');
+                const repositories = page.locator('.pane-header:not(:has-text("Filter")):has-text("Repositories") + .pane-body');
                 await repositories.locator('.monaco-list-row:has(.codicon-star-full)').first().waitFor({ timeout: 180000 });
                 await sleep(1500);
                 await shot(page, 'repositories-search', page.locator('.part.sidebar'));
-                await runCommand(page, 'bnd: Clear Repository Search').catch(() => {});
+                await clearSearch(page);
             }
 
             if (wanted('jar-viewer')) {
                 await runCommand(page, 'View: Close All Editors');
                 // Open the project's built JAR through the Workspace repository (activation opens the JAR Viewer).
                 await focusBndContainer(page);
-                const repositories = page.locator('.pane-header:has-text("Repositories") + .pane-body');
+                const repositories = page.locator('.pane-header:not(:has-text("Filter")):has-text("Repositories") + .pane-body');
                 await collapseExplorerPane(page);
                 await runCommand(page, 'bnd: Filter Repositories');
                 await page.locator('.quick-input-widget input').waitFor();

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.37.3 (Unreleased)
+
+### Fixed
+- With a filter active, only repositories that contain matches start expanded (matches are checked in the background, so a slow repository does not block the list); **Expand Repositories with Matches** no longer expands repositories without matches and also reopens collapsed workspace roots.
+- Eclipse features in the Repositories view now use the circled **F** icon, like the features toggle.
+
+### Documentation
+- Regenerated the Repositories screenshots (`repositories`, `repositories-search`, `repositories-p2`) and added `repositories-expand`; `scripts/screenshots.mjs` now drives the Filter Repositories webview instead of the removed quick-input filter commands.
+
 ## 0.37.2
 
 ### Changed

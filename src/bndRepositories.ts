@@ -65,7 +65,7 @@ export interface RepositoryEntry { bsn: string; version?: string; workspace?: bo
 
 export type RepoNode =
     | { type: 'workspace'; ws: string; label: string; standalone?: boolean }
-    | { type: 'repo'; ws: string; repo: RepoInfo; results?: SearchResult[] }
+    | { type: 'repo'; ws: string; repo: RepoInfo; results?: SearchResult[]; listing?: Record<string, unknown>; matched?: boolean }
     | { type: 'project'; ws: string; repo: RepoInfo; name: string; bundles: BundleInfo[] }
     | { type: 'bundle'; ws: string; repo: RepoInfo; bundle: BundleInfo }
     | { type: 'version'; ws: string; repo: RepoInfo; bsn: string; info: VersionInfo; resource?: boolean }
@@ -321,6 +321,8 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
     private searchQuery: AdvancedSearch | undefined;
     private featuresShown = true;
     private expandEpoch = 0;
+    /** Circled F icon for Eclipse features; set by the extension, which knows its media folder. */
+    featureIcon: { light: vscode.Uri; dark: vscode.Uri } | undefined;
     private pinnedState = true;
     private standaloneUris: vscode.Uri[] = [];
     private followedBndrun: vscode.Uri | undefined;
@@ -498,7 +500,23 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
                 const listing = await this.execute(repositoriesListCommand, { workspace: node.ws });
                 this.setOffline(node.ws, listing.offline === true);
                 const repos = array<RepoInfo>(listing.repositories);
-                if (!this.searchQuery) return repos.map(repo => ({ type: 'repo', ws: node.ws, repo }));
+                if (!this.searchQuery) {
+                    if (!this.filterText) return repos.map(repo => ({ type: 'repo', ws: node.ws, repo }));
+                    // Check matches in the background so one slow repository cannot block the list.
+                    const filter = this.filterText;
+                    const repoNodes = repos.map((repo): Extract<RepoNode, { type: 'repo' }> => ({ type: 'repo', ws: node.ws, repo }));
+                    for (const repoNode of repoNodes) {
+                        void this.execute('bnd.repositories.bundles', this.repoRequest(repoNode, { filter })).then(listing => {
+                            if (this.filterText !== filter) return;
+                            const count = array<BundleInfo>(listing.bundles).length
+                                + (this.featuresShown ? array<FeatureInfo>(listing.features).length : 0);
+                            repoNode.listing = listing;
+                            repoNode.matched = count > 0;
+                            this.changed.fire(repoNode);
+                        }, () => undefined);
+                    }
+                    return repoNodes;
+                }
                 const found = await this.execute('bnd.repositories.search',
                     { workspace: node.ws, namespace: this.searchQuery.namespace, filter: this.searchQuery.filter });
                 const results = array<SearchResult>(found.results);
@@ -520,7 +538,8 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
                             : { type: 'version', ws: node.ws, repo: node.repo, bsn: result.bsn!, resource: true,
                                 info: { version: result.version ?? '0.0.0' } });
                 }
-                const listing = await this.execute('bnd.repositories.bundles', this.repoRequest(node, { filter: this.filterText }));
+                const listing = node.listing
+                    ?? await this.execute('bnd.repositories.bundles', this.repoRequest(node, { filter: this.filterText }));
                 const bundles = array<BundleInfo>(listing.bundles);
                 if (node.repo.kind === 'workspace') {
                     const projects = new Map<string, BundleInfo[]>();
@@ -569,6 +588,7 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
         switch (node.type) {
             case 'workspace': {
                 const item = new vscode.TreeItem(node.label, expanded);
+                if (this.expandEpoch) item.id = `${node.ws}|root|${this.expandEpoch}`;
                 item.iconPath = new vscode.ThemeIcon(node.standalone ? 'file-code' : 'root-folder');
                 if (node.standalone) item.description = 'standalone';
                 item.tooltip = vscode.Uri.parse(node.ws).fsPath;
@@ -578,8 +598,8 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
             case 'repo': {
                 const repo = node.repo;
                 const item = new vscode.TreeItem(repo.title || repo.name,
-                    node.results || this.filterText ? expanded : expandable);
-                if (this.expandEpoch) item.id = `${node.ws}|${repo.index}|${repo.name}|${this.expandEpoch}`;
+                    node.results || node.matched ? expanded : expandable);
+                if (this.filterText || node.results) item.id = `${node.ws}|${repo.index}|${repo.name}|${this.expandEpoch}|${node.results || node.matched ? 1 : 0}`;
                 item.iconPath = new vscode.ThemeIcon(repo.status ? 'warning'
                     : repo.kind === 'workspace' ? 'folder-library' : repo.remote ? 'cloud' : 'repo');
                 item.description = [repo.kind === 'workspace' ? 'Workspace' : '', ...repo.tags.map(tag => `#${tag}`)]
@@ -621,7 +641,7 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
             }
             case 'feature': {
                 const item = new vscode.TreeItem(node.feature.id, expandable);
-                item.iconPath = new vscode.ThemeIcon('extensions');
+                item.iconPath = this.featureIcon ?? new vscode.ThemeIcon('extensions');
                 item.description = node.feature.version;
                 item.tooltip = [node.feature.label, node.feature.provider].filter(Boolean).join(' - ') || node.feature.id;
                 item.contextValue = 'feature';
@@ -634,7 +654,8 @@ export class RepositoriesProvider implements vscode.TreeDataProvider<RepoNode> {
             }
             case 'featureItem': {
                 const item = new vscode.TreeItem(node.item.id, vscode.TreeItemCollapsibleState.None);
-                item.iconPath = new vscode.ThemeIcon(node.item.type === 'feature' ? 'extensions' : 'package');
+                item.iconPath = node.item.type === 'feature'
+                    ? this.featureIcon ?? new vscode.ThemeIcon('extensions') : new vscode.ThemeIcon('package');
                 item.description = [node.item.version, node.item.match].filter(Boolean).join(' ');
                 item.tooltip = [node.item.id, node.item.version, node.item.optional ? 'Optional' : undefined,
                     node.item.filter].filter(Boolean).join('\n');
@@ -733,6 +754,10 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
         for (const [key, value] of Object.entries(state)) void vscode.commands.executeCommand('setContext', key, value);
     };
     const provider = new RepositoriesProvider(server, findBndWorkspaces, setContext);
+    provider.featureIcon = {
+        light: vscode.Uri.joinPath(context.extensionUri, 'media', 'features-light.svg'),
+        dark: vscode.Uri.joinPath(context.extensionUri, 'media', 'features-dark.svg'),
+    };
     const savedPinned = context.workspaceState.get<boolean>(pinnedStateKey);
     if (typeof savedPinned === 'boolean') provider.setPinned(savedPinned);
     for (const saved of context.workspaceState.get<string[]>(standaloneStateKey, [])) {

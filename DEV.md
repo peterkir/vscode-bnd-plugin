@@ -349,6 +349,8 @@ BND_DEMO_WORKSPACE=/path/to/bnd node scripts/screenshots.mjs
 | `--only=name,name` | Capture only the listed images, e.g. `--only=wizard-welcome,effective`. |
 | `--keep` | Keep the temporary user-data directory for log inspection. |
 
+The repository images (`repositories`, `repositories-expand`, `repositories-search`, `repositories-p2`) drive the Filter Repositories webview directly: they type into its filter box, open the Advanced Search form with its chevron, and click the **+** button of the Repositories view. `repositories-expand` collapses the tree first, so it shows that only repositories with matches reopen. Do not press `Escape` while the filter box has focus; it clears the filter.
+
 The wizard images are produced from an empty folder (`/tmp/bnd-demo/com.example.rcp`): the script creates the minimal workspace, then adds the **Eclipse RCP E4 Application** and **Eclipse RCP SWTBot Tests** fragments from the upstream catalog, so network access to GitHub and `download.eclipse.org` is required. Indexing the Eclipse P2 repositories for `repositories-p2.png` can take several minutes on first run; the generated folder is reused when only fragment or P2 images are requested, and is seeded from `examples/com.example.rcp` when it does not exist yet.
 
 The script works around two upstream issues: it repairs the `url.`/`cache.` keys in the `swtbot-tests` fragment's `cnf/ext/swtbot_*.bnd` so the SWTBot P2 repository loads, and it starts the language server with `-Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySizeLimit=0`, because Java 24+ rejects the Eclipse Platform P2 index otherwise. Review new images before committing; the repository `.gitignore` excludes nothing under `docs/images/`.
