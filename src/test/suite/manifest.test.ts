@@ -16,12 +16,46 @@ suite('Extension manifest', () => {
     const packageJsonPath = path.join(workspaceRoot, 'package.json');
     const languageConfigPath = path.join(workspaceRoot, 'language-configuration.json');
 
-    test('offers run, debug and export on launch files in the bnd Explorer', () => {
+    test('offers run, debug, tests and export on matching launch files in the bnd Explorer', () => {
         const pkg = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
-        const commands = pkg.contributes.menus['view/item/context']
-            .filter((item: { when: string }) => item.when === 'view == bnd.explorer && viewItem =~ /\\blaunch\\b/')
+        const commandsFor = (tag: string) => pkg.contributes.menus['view/item/context']
+            .filter((item: { when: string }) => item.when === `view == bnd.explorer && viewItem =~ /\\b${tag}\\b/`)
             .map((item: { command: string }) => item.command);
-        assert.deepStrictEqual(commands, ['bnd.launch.run', 'bnd.launch.debug', 'bnd.launch.runTests', 'bnd.launch.debugTests', 'bnd.lsp.export']);
+        assert.deepStrictEqual(commandsFor('runnable'), ['bnd.launch.run', 'bnd.launch.debug', 'bnd.lsp.export']);
+        assert.deepStrictEqual(commandsFor('testable'), ['bnd.launch.runTests', 'bnd.launch.debugTests']);
+    });
+
+    test('offers build, clean, baseline, analysis, macro and repository actions in editor and Explorer menus', () => {
+        const pkg = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+        const whens = (menu: string, command: string): string[] => pkg.contributes.menus[menu]
+            .filter((item: { command: string }) => item.command === command).map((item: { when: string }) => item.when);
+        const bnd = 'resourceScheme == file && resourceExtname == .bnd';
+        for (const menu of ['editor/context', 'editor/title']) {
+            for (const command of ['bnd.lsp.buildProject', 'bnd.lsp.cleanProject', 'bnd.lsp.baseline']) {
+                assert.deepStrictEqual(whens(menu, command), [bnd], `${menu} ${command}`);
+            }
+        }
+        assert.deepStrictEqual(whens('view/item/context', 'bnd.lsp.baseline'), ['view == bnd.explorer && viewItem =~ /\\bbuildable\\b/']);
+        assert.deepStrictEqual(whens('editor/context', 'bnd.lsp.expandMacro'), ['editorHasSelection && editorLangId == bnd']);
+        assert.deepStrictEqual(whens('editor/context', 'bnd.resolution.add'), [bnd]);
+        assert.strictEqual(whens('editor/title', 'bnd.resolution.add').length, 1);
+        assert.deepStrictEqual(whens('view/item/context', 'bnd.repositories.addJars'), ['view == bnd.explorer && viewItem =~ /\\bjar\\b/']);
+        assert.strictEqual(whens('explorer/context', 'bnd.repositories.addJars').length, 1);
+        assert.strictEqual(whens('editor/title', 'bnd.repositories.addJars').length, 1);
+        assert.deepStrictEqual(whens('editor/title/run', 'bnd.lsp.export'), ['resourceScheme == file && resourcePath in bnd.runnableFiles']);
+        assert.ok(pkg.contributes.commands.some((entry: PackageJsonCommand) => entry.command === 'bnd.repositories.addJars'));
+    });
+
+    test('offers Resolve only on resolvable run files in the bnd Explorer and editor menus', () => {
+        const pkg = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+        const resolve = (menu: string) => pkg.contributes.menus[menu]
+            .filter((item: { command: string }) => item.command === 'bnd.lsp.resolve')
+            .map((item: { when: string }) => item.when);
+        assert.deepStrictEqual(resolve('view/item/context'), ['view == bnd.explorer && viewItem =~ /\\bresolve\\b/']);
+        for (const menu of ['editor/context', 'editor/title']) {
+            assert.deepStrictEqual(resolve(menu), ['resourceScheme == file && resourcePath in bnd.resolvableFiles'], menu);
+        }
+        assert.deepStrictEqual(resolve('explorer/context'), []);
     });
 
     test('separates CLI palette commands and keeps the visibility toggle available', () => {
@@ -250,7 +284,7 @@ suite('Extension manifest', () => {
         assert.deepStrictEqual(attributes.properties.kind.enum, ['run', 'test']);
         assert.strictEqual(pkg.contributes.configuration.properties['bnd.launch.codeLens'].default, true);
         const runMenu = pkg.contributes.menus['editor/title/run'].map((item: { command: string }) => item.command);
-        assert.deepStrictEqual(runMenu, ['bnd.launch.run', 'bnd.launch.debug', 'bnd.launch.runTests', 'bnd.launch.debugTests']);
+        assert.deepStrictEqual(runMenu, ['bnd.launch.run', 'bnd.launch.debug', 'bnd.launch.runTests', 'bnd.launch.debugTests', 'bnd.lsp.export']);
     });
 
     test('ships the native bnd JDT LS adapter', () => {

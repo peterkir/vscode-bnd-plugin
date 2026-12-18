@@ -219,6 +219,31 @@ export async function findBndWorkspaces(
 
 export class WorkspaceUnavailableError extends Error {}
 
+/** The `.jar` files named by the arguments of a menu command: a Uri or tree node, plus the whole selection. */
+export function jarsFromArguments(arg: vscode.Uri | { uri?: vscode.Uri } | undefined, selection?: unknown): vscode.Uri[] {
+    const picked = Array.isArray(selection) && selection.length
+        ? selection.map(item => item instanceof vscode.Uri ? item : (item as { uri?: vscode.Uri })?.uri)
+        : [arg instanceof vscode.Uri ? arg : arg?.uri];
+    const jars = picked.filter((uri): uri is vscode.Uri =>
+        !!uri && uri.scheme === 'file' && uri.fsPath.toLowerCase().endsWith('.jar'));
+    return [...new Map(jars.map(uri => [uri.toString(), uri])).values()];
+}
+
+/** The writable repositories of the bnd workspace that contains the file, or of the first open workspace. */
+export async function writableRepositories(provider: RepositoriesProvider, file: vscode.Uri):
+    Promise<{ ws: string; repos: RepoInfo[] }> {
+    const workspaces = provider.workspaces.filter(root => !isBndrunUri(root.toString()));
+    if (!workspaces.length) throw new Error('Open a bnd workspace to add bundles to its repositories.');
+    const workspace = workspaces.find(root => {
+        const relative = path.relative(root.fsPath, file.fsPath);
+        return !!relative && !relative.startsWith('..') && !path.isAbsolute(relative);
+    }) ?? workspaces[0];
+    const listing = await provider.execute(repositoriesListCommand, { workspace: workspace.toString() });
+    const repos = array<RepoInfo>(listing.repositories).filter(repo => repo.writable);
+    if (!repos.length) throw new Error('The workspace has no writable repository.');
+    return { ws: workspace.toString(), repos };
+}
+
 export function isBndrunUri(uri: string): boolean {
     try {
         return vscode.Uri.parse(uri).fsPath.endsWith('.bndrun');
@@ -227,7 +252,7 @@ export function isBndrunUri(uri: string): boolean {
     }
 }
 
-function parseIncludedPaths(text: string, baseDir: string): string[] {
+export function parseIncludedPaths(text: string, baseDir: string): string[] {
     const lines = text.split(/\r?\n/);
     const paths: string[] = [];
     for (let i = 0; i < lines.length; i++) {
@@ -951,6 +976,15 @@ export function registerRepositoriesView(context: vscode.ExtensionContext, serve
                 canSelectMany: true, filters: { 'Bundles': ['jar'] }, openLabel: `Add to ${target.repo.name}`,
             });
             if (files?.length) await put(target, files.map(file => file.toString()));
+        })),
+        vscode.commands.registerCommand('bnd.repositories.addJars', run(async (arg?: vscode.Uri | { uri?: vscode.Uri }, selection?: unknown) => {
+            const jars = jarsFromArguments(arg, selection);
+            if (!jars.length) throw new Error('Select one or more .jar files to add to a repository.');
+            const { ws, repos } = await writableRepositories(provider, jars[0]);
+            const choice = repos.length === 1 ? { repo: repos[0] } : await vscode.window.showQuickPick(
+                repos.map(repo => ({ label: repo.name, description: repo.location ?? undefined, repo })),
+                { title: `Add ${jars.length === 1 ? path.basename(jars[0].fsPath) : `${jars.length} bundles`} to a repository` });
+            if (choice) await put({ type: 'repo', ws, repo: choice.repo }, jars.map(jar => jar.toString()));
         })),
         vscode.commands.registerCommand('bnd.repositories.copyBsn', run(async (node?: RepoNode, nodes?: RepoNode[]) => {
             const entries = selected(node, nodes).map(entryFor).filter((entry): entry is RepositoryEntry => !!entry);

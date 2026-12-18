@@ -20,7 +20,7 @@ You can analyze:
 Ways to add them:
 
 - Select versions in the Repositories view and choose **Analyze in Resolution View**. This **replaces** the analyzed resources with the selection; bundles use their newest available version.
-- Use **Add Resource to Resolution View...** from the Resolution view toolbar, or from the bnd Explorer context menu on a matching `.bnd` or `.jar` file.
+- Use **Add Resource to Resolution View...** from the Resolution view toolbar, from the bnd Explorer context menu on a matching `.bnd` or `.jar` file, or from the editor context and title menus of a `.bnd` file and the editor title menu of a `.jar` file.
 - **Drag** repository entries or local `.bnd` and `.jar` files into the Resolution view. This **adds** to the existing selection.
 - Use **Refresh Resolution View** and **Clear Resolution View** in the view toolbar to recompute or empty the list.
 

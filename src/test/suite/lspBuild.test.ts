@@ -192,4 +192,57 @@ suite('LSP build commands', () => {
             fs.rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
         }
     });
+
+    test('resolves bnd.bnd from a tree item after saving its unsaved edits', async function () {
+        this.timeout(180000);
+        const api = await vscode.extensions.getExtension<BndExtensionApi>('klibio.bnd')!.activate();
+        await vscode.commands.executeCommand('bnd.server.restart');
+        const deadline = Date.now() + 100000;
+        while (api.getServerStatus().state !== 'running') {
+            assert.ok(Date.now() < deadline, `the language server did not start: ${JSON.stringify(api.getServerStatus())}`);
+            await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'bnd-resolve-command-'));
+        fs.mkdirSync(path.join(temporary, 'cnf'), { recursive: true });
+        fs.writeFileSync(path.join(temporary, 'cnf', 'build.bnd'), '');
+        const project = path.join(temporary, 'p');
+        fs.mkdirSync(project, { recursive: true });
+        const bnd = path.join(project, 'bnd.bnd');
+        fs.writeFileSync(bnd, 'Bundle-Version: 1.0.0\n');
+        const notes = path.join(project, 'notes.bnd');
+        fs.writeFileSync(notes, '-runrequires: a\n');
+        const ui = new Interaction();
+        ui.install();
+        try {
+            await vscode.commands.executeCommand('bnd.lsp.resolve', vscode.Uri.file(notes));
+            assert.deepStrictEqual(ui.messages, ['Please open or select a .bndrun or bnd.bnd file to resolve.']);
+
+            const document = await vscode.workspace.openTextDocument(vscode.Uri.file(bnd));
+            const edit = new vscode.WorkspaceEdit();
+            edit.insert(document.uri, new vscode.Position(1, 0),
+                "-runfw: org.missing.framework\n-runrequires: osgi.identity;filter:='(osgi.identity=missing)'\n");
+            await vscode.workspace.applyEdit(edit);
+            assert.ok(document.isDirty);
+
+            await vscode.commands.executeCommand('bnd.lsp.resolve', { uri: vscode.Uri.file(bnd) });
+            assert.ok(!document.isDirty, 'resolve saves the file before the server reads it');
+            assert.match(fs.readFileSync(bnd, 'utf8'), /-runrequires/);
+            assert.strictEqual(ui.messages.length, 2, JSON.stringify(ui.messages));
+            assert.match(ui.messages[1], /^Resolution failed\. .*osgi\.identity=missing/s, ui.messages[1]);
+
+            const second = path.join(project, 'second.bndrun');
+            fs.writeFileSync(second, "-runfw: org.missing.framework\n-runrequires: osgi.identity;filter:='(osgi.identity=missing)'\n");
+            const items = [{ uri: vscode.Uri.file(bnd) }, { uri: vscode.Uri.file(second) }, { uri: vscode.Uri.file(notes) }];
+            await vscode.commands.executeCommand('bnd.lsp.resolve', items[0], items);
+            assert.strictEqual(ui.messages.length, 3, JSON.stringify(ui.messages));
+            assert.match(ui.messages[2], /^2 of 2 resolutions failed: /, ui.messages[2]);
+
+            await vscode.commands.executeCommand('bnd.repositories.addJars', vscode.Uri.file(notes));
+            assert.match(ui.messages[3], /^bnd Repositories: Select one or more \.jar files/, ui.messages[3]);
+        } finally {
+            ui.restore();
+            await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+            fs.rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+        }
+    });
 });

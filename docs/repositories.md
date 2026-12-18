@@ -31,7 +31,9 @@ The Explorer shows the files of every bnd workspace in your window. While visibl
 | Delete | <kbd>Delete</kbd>; moves to the Recycle Bin or Trash |
 | Select for Compare, Compare with Selected | |
 
-Dragging moves files inside the tree; files dropped from outside are copied. On matching files the context menu also offers the bnd actions **Run/Debug OSGi** and **Export Run** (`.bndrun` and `bnd.bnd`), **Open Effective** (`.bnd`, `.bndrun`), **Open with bnd JAR Viewer** (`.jar`), and **Add Resource to Resolution View...**.
+Dragging moves files inside the tree; files dropped from outside are copied. On matching files the context menu also offers the bnd actions **Resolve Runbundles** (`.bndrun` and `bnd.bnd` with `-runrequires`, directly or through `-include`; also for several selected files), **Run/Debug OSGi** and **Export Run** (`.bndrun`, and `bnd.bnd` with `-runfw` or `-runbundles`), **Run/Debug OSGi tests** (files with `-testpath`), **Build/Clean/Baseline Project** (`.bnd`), **Open Effective** (`.bnd`, `.bndrun`), **Open with bnd JAR Viewer**, **Add to Repository...** (`.jar`), and **Add Resource to Resolution View...**.
+
+**Add to Repository...** copies the selected `.jar` files into a writable repository of the workspace that contains them (or the first open workspace). With several writable repositories you choose the target. The command is also in the Explorer context menu and the editor title menu of `.jar` files.
 
 **Exclusions.** The setting `bnd.explorer.exclude` lists exact file or folder names that are hidden at every level. The default is `.git` and `node_modules`. It is independent of `files.exclude` and takes no glob patterns.
 

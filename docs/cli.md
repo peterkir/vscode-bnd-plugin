@@ -107,8 +107,7 @@ Run **bnd-cli: Show CLI Reference** to open a searchable panel with all **77** b
 |---|---|
 | Build, clean, or baseline a project without a terminal | **bnd: Build Project (LSP)**, **bnd: Clean Project (LSP)**, **bnd: Baseline Project (LSP)** |
 | Keep builds up to date while you edit | [Automatic build]({{ '/language-server/#automatic-build' | relative_url }}) |
-| Resolve `.bndrun` files and write `-runbundles` back | **bnd-cli: Resolve (.bndrun)** |
-| Check whether a `.bndrun` resolves without changing it | **bnd: Resolve Runbundles (LSP)** |
+| Resolve `.bndrun` files and write `-runbundles` back | **bnd: Resolve Runbundles (LSP)** (also `bnd.bnd`, and in the context menu of files with `-runrequires`) or **bnd-cli: Resolve (.bndrun)** |
 | Export an executable JAR | **bnd: Export Run (LSP)...** or **bnd-cli: Export (.bndrun)** |
 | Release a bundle | **bnd-cli: Release Project** |
 | Run any other bnd command | **bnd-cli: Repository Commands**, or your own terminal with the configured executable |

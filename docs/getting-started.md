@@ -91,7 +91,7 @@ A minimal `launch.bndrun` looks like this:
     com.example.mybundle;version='[1.0.0,1.0.1)'
 ```
 
-`-standalone` is only needed outside a bnd workspace. Run **bnd-cli: Resolve (.bndrun)** to compute `-runbundles` from `-runrequires` and write the result back to the file (`bnd resolve resolve -W`). **bnd: Resolve Runbundles (LSP)** resolves through the language server without changing the file and reports resolution errors.
+`-standalone` is only needed outside a bnd workspace. Run **bnd: Resolve Runbundles (LSP)** (also from the editor title bar or the context menu of a file with `-runrequires`) or **bnd-cli: Resolve (.bndrun)** to compute `-runbundles` from `-runrequires` and write the result back to the file. The LSP command resolves through the language server; the CLI command runs `bnd resolve resolve -W`.
 
 ## Step 6: Use the built-in walkthrough
 

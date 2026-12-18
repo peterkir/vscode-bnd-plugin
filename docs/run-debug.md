@@ -32,7 +32,8 @@ For later classpath changes use **Java: Reload Projects** and check `java.config
 |---|---|
 | **CodeLens** | **Run OSGi** and **Debug OSGi** at the top of a `.bndrun` or a `bnd.bnd` with `-runfw` or `-runbundles`. **Run OSGi tests** and **Debug OSGi tests** on files with `-testpath`. Disable with `bnd.launch.codeLens`. |
 | **Editor title** | The run menu in the editor title of `.bndrun` and `bnd.bnd` files. |
-| **Context menu** | In the Explorer and the bnd Explorer on `.bndrun` and `bnd.bnd` files. |
+| **Context menu** | In the Explorer and the bnd Explorer on `.bndrun` files and on `bnd.bnd` files with `-runfw` or `-runbundles`; the test entries only on files with `-testpath`. A `-include`d file counts. |
+| **Editor title** | The run menu of the editor title offers the same entries, plus **Export Run**. |
 | **Command Palette** | **bnd: Run OSGi Framework**, **bnd: Debug OSGi Framework**, **bnd: Run OSGi Tests (Launch)**, **bnd: Debug OSGi Tests**. They use the active `.bndrun` or `bnd.bnd` editor; from any other editor you pick one of the workspace's launch files. |
 | <kbd>F5</kbd> | With a `.bndrun` or `bnd.bnd` open and no `launch.json`. |
 | **Run and Debug view** | Choose the **bnd OSGi** debug type to list every `.bndrun` file and test project in the workspace. |
