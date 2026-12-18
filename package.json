@@ -96,6 +96,7 @@
           "id": "bnd.explorer.filter",
           "name": "Filter Explorer",
           "type": "webview",
+          "initialSize": 1,
           "when": "bnd.explorer.filterEnabled"
         },
         {

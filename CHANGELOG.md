@@ -11,7 +11,7 @@
 - **Evaluate Macro** in the editor context menu of bnd files with a selection; a single-line selection pre-fills the expression.
 - **Add Resource to Resolution View...** in the editor context menu of `.bnd` files and the editor title menu of `.bnd` and `.jar` files.
 - **Add to Repository...** (`bnd.repositories.addJars`) for `.jar` files in the Explorer, bnd Explorer and editor title menu: copies the JARs into a writable repository of the workspace.
-- **bnd Explorer filter**: a funnel button in the bnd Explorer title bar (**Show Explorer Filter** / **Hide Explorer Filter**) turns on a **Filter Explorer** section with the **files to include** / **files to exclude** boxes of the Search view. The tree then shows only matching files and their folders. Patterns use Search semantics, the **Use Exclude Settings** button applies `files.exclude` and `search.exclude`, and the patterns are remembered per workspace.
+- **bnd Explorer filter**: a funnel button in the bnd Explorer title bar (**Show Explorer Filter** / **Hide Explorer Filter**) turns on a **Filter Explorer** section with the **files to include** / **files to exclude** boxes of the Search view. The tree then shows only matching files and their folders. Patterns use Search semantics, the **Use Exclude Settings** button applies `files.exclude` and `search.exclude`, and the patterns are remembered per workspace. The section opens compact above the tree.
 - Opening a `.bnd` or `.bndrun` file that does not declare `-standalone` (directly or via `-include`) inside an unloaded enclosing bnd workspace (`cnf/build.bnd` in an ancestor directory) now prompts to **Add to Workspace** or **Open Workspace** for the parent directory containing `cnf`, and switches to the **bnd** Activity Bar view.
 
 ### Fixed

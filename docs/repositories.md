@@ -42,7 +42,7 @@ Dragging moves files inside the tree; files dropped from outside are copied. On 
 - Patterns are comma separated globs with Search semantics: `*.bnd` or `epp*/**` match at any depth, `./cnf` is relative to the workspace folder, and a matching folder includes its content. `{a,b}` groups are supported.
 - The **Use Exclude Settings** button in the exclude box also applies `files.exclude` and `search.exclude` (on by default). `bnd.explorer.exclude` always applies. Ignore files such as `.gitignore` are not applied, because the VS Code extension API cannot read them; add such folders to the exclude box or to `search.exclude`.
 - The section reports the number of matching files. Up to 500 matches start expanded; more matches start collapsed, and at most 10,000 files are listed.
-- The tree follows created and deleted files while the filter is on. Drag the section border to resize it.
+- The tree follows created and deleted files while the filter is on. The section opens compact above the tree; drag its border to resize it.
 
 ![bnd Explorer filtered to bnd files of the tester projects, excluding Java files]({{ '/images/explorer-filter.png' | relative_url }})
 

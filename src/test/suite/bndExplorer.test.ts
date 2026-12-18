@@ -337,6 +337,8 @@ suite('bnd workspace Explorer', () => {
         const view = manifest.contributes.views.bnd.find((entry: { id: string }) => entry.id === 'bnd.explorer.filter');
         assert.strictEqual(view.type, 'webview');
         assert.strictEqual(view.when, 'bnd.explorer.filterEnabled');
+        const explorer = manifest.contributes.views.bnd.find((entry: { id: string }) => entry.id === 'bnd.explorer');
+        assert.ok(view.initialSize < (explorer.initialSize ?? 10), 'the filter header opens compact above the tree');
         const title = manifest.contributes.menus['view/title'];
         const show = title.find((item: { command: string }) => item.command === 'bnd.explorer.showFilter');
         const hide = title.find((item: { command: string }) => item.command === 'bnd.explorer.hideFilter');
