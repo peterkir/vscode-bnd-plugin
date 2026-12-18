@@ -100,6 +100,7 @@ Language server, view, and wizard commands use the prefix **bnd:**; CLI commands
 | bnd: Copy Bundle Symbolic Name, Copy Version, Copy as bnd Entry, Reveal JAR File, Open in bnd JAR Viewer, Show Manifest | Bundle and version node actions. |
 | bnd: Add Resource to Resolution View..., Refresh Resolution View, Clear Resolution View, Analyze in Resolution View | Resolution view actions. |
 | bnd: Refresh Workspace Files, Reveal in Explorer View | bnd Explorer actions. |
+| bnd: Show Explorer Filter, Hide Explorer Filter | Turn the Search-style include/exclude filter of the bnd Explorer on and off (funnel button in its title bar). |
 
 ### Eclipse
 

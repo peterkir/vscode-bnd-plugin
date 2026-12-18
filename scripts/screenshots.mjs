@@ -583,10 +583,32 @@ async function demoScenario() {
     }
 }
 
+async function explorerFilterScenario() {
+    if (!demoWorkspace || !wanted('explorer-filter')) return;
+    const { app, page } = await launch(demoWorkspace);
+    try {
+        await focusBndContainer(page);
+        await dismissNotifications(page);
+        await runCommand(page, 'bnd: Show Explorer Filter');
+        const frame = await webviewFrame(page, '#include');
+        await frame.locator('#include').fill('biz.aQute.tester*/*.bnd*');
+        await frame.locator('#exclude').fill('*.java');
+        await frame.locator('#exclude').press('Enter');
+        await frame.locator('#status:has-text("matching file")').waitFor({ timeout: 60000 });
+        await page.locator('.part.sidebar .monaco-list-row:has-text("bnd.bnd")').first().waitFor();
+        await sleep(1000);
+        await shot(page, 'explorer-filter', page.locator('.part.sidebar'));
+        await runCommand(page, 'bnd: Hide Explorer Filter');
+    } finally {
+        await app.close();
+    }
+}
+
 async function main() {
     console.log(`Output: ${outDir}`);
     const wizardNames = ['wizard-welcome', 'wizard-create-template', 'wizard-add-fragments', 'wizard-add-fragments-result', 'repositories-p2'];
     if (wizardNames.some(wanted)) await wizardScenario();
+    await explorerFilterScenario();
     await demoScenario();
     if (!keep) fs.rmSync(scratch, { recursive: true, force: true });
     else console.log(`Kept ${scratch}`);

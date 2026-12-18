@@ -2,6 +2,10 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { findBndWorkspaces } from './bndRepositories';
 import type { RunCapability } from './runFiles';
+import {
+    ExplorerFilterState, ExplorerFilterView, FilterIndex, buildFilterIndex, explorerFilterViewId, filterExpandLimit,
+    filterStatus, findFilterMatches, isFilterActive,
+} from './explorerFilter';
 
 export const explorerViewId = 'bnd.explorer';
 const internalMime = 'application/vnd.code.tree.bnd.explorer';
@@ -88,6 +92,9 @@ async function exists(uri: vscode.Uri): Promise<boolean> {
     }
 }
 
+const compareNodes = (left: FileNode, right: FileNode): number => Number(right.directory) - Number(left.directory)
+    || left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: 'base' });
+
 const isInside = (child: vscode.Uri, parent: vscode.Uri): boolean =>
     child.toString() === parent.toString() || child.toString().startsWith(parent.toString().replace(/\/?$/, '/'));
 
@@ -98,12 +105,28 @@ export class BndExplorerProvider implements vscode.TreeDataProvider<FileNode>,
     readonly dragMimeTypes = ['text/uri-list'];
     readonly dropMimeTypes = [internalMime, 'text/uri-list'];
     private timer?: ReturnType<typeof setTimeout>;
+    private filter?: FilterIndex;
+    private filterEpoch = 0;
 
     constructor(private readonly findWorkspaces: () => Promise<vscode.Uri[]> = findBndWorkspaces,
         private readonly can: (capability: RunCapability, uri: vscode.Uri) => boolean = () => false) {}
 
     refresh(): void {
         this.changed.fire(undefined);
+    }
+
+    get filtered(): boolean {
+        return !!this.filter;
+    }
+
+    /**
+     * Shows only the files of `index` and their ancestor folders. `resetExpansion` changes the
+     * item ids, so VS Code forgets the user's expansion state and small results open expanded.
+     */
+    setFilter(index: FilterIndex | undefined, resetExpansion = false): void {
+        this.filter = index;
+        if (index && resetExpansion) this.filterEpoch++;
+        this.refresh();
     }
 
     scheduleRefresh(): void {
@@ -118,11 +141,12 @@ export class BndExplorerProvider implements vscode.TreeDataProvider<FileNode>,
             if (!hasBndWorkspace) return [];
             const folders = await Promise.all((vscode.workspace.workspaceFolders ?? []).map(async folder =>
                 await exists(folder.uri) ? folder : undefined));
-            return folders.filter((folder): folder is vscode.WorkspaceFolder => !!folder).map(folder => ({
-                uri: folder.uri, name: folder.name, directory: true, root: true,
-            }));
+            return folders.filter((folder): folder is vscode.WorkspaceFolder => !!folder)
+                .filter(folder => !this.filter || this.filter.dirs.has(folder.uri.toString()))
+                .map(folder => ({ uri: folder.uri, name: folder.name, directory: true, root: true }));
         }
         if (!node.directory) return [];
+        if (this.filter) return [...this.filter.children.get(node.uri.toString()) ?? []].sort(compareNodes);
         const excluded = new Set(vscode.workspace.getConfiguration('bnd.explorer', node.uri)
             .get<string[]>('exclude', ['.git', 'node_modules']));
         let entries: [string, vscode.FileType][];
@@ -140,15 +164,15 @@ export class BndExplorerProvider implements vscode.TreeDataProvider<FileNode>,
             }
             return { uri, name, directory: !!(type & vscode.FileType.Directory) };
         }));
-        return children.sort((left, right) => Number(right.directory) - Number(left.directory)
-            || left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: 'base' }));
+        return children.sort(compareNodes);
     }
 
     getTreeItem(node: FileNode): vscode.TreeItem {
+        const expand = node.root || (!!this.filter && this.filter.fileCount <= filterExpandLimit);
         const item = new vscode.TreeItem(node.name, node.directory
-            ? node.root ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed
+            ? expand ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed
             : vscode.TreeItemCollapsibleState.None);
-        item.id = node.uri.toString();
+        item.id = this.filter ? `${node.uri.toString()}#filter${this.filterEpoch}` : node.uri.toString();
         item.resourceUri = node.uri;
         item.tooltip = node.uri.fsPath;
         item.iconPath = node.directory ? vscode.ThemeIcon.Folder : vscode.ThemeIcon.File;
@@ -299,13 +323,74 @@ export function registerExplorerView(context: vscode.ExtensionContext, onRefresh
         void vscode.commands.executeCommand('setContext', 'bnd.explorer.canPaste', true);
     };
 
+    const filterKey = 'bnd.explorer.filter';
+    let filterState: ExplorerFilterState = {
+        enabled: false, include: '', exclude: '', useExcludeSettings: true,
+        ...context.workspaceState.get<Partial<ExplorerFilterState>>(filterKey),
+    };
+    let filterGeneration = 0;
+    let appliedSpec: string | undefined;
+    let filterTimer: ReturnType<typeof setTimeout> | undefined;
+    const filterActive = () => filterState.enabled && isFilterActive(filterState);
+    const filterView = new ExplorerFilterView(context.extensionUri, () => filterState, spec => {
+        filterState = { ...filterState, ...spec };
+        void context.workspaceState.update(filterKey, filterState);
+        void applyFilter();
+    });
+    const applyFilter = async (): Promise<void> => {
+        const generation = ++filterGeneration;
+        clearTimeout(filterTimer);
+        void vscode.commands.executeCommand('setContext', 'bnd.explorer.filterEnabled', filterState.enabled);
+        if (!filterActive()) {
+            appliedSpec = undefined;
+            view.description = undefined;
+            view.message = undefined;
+            filterView.setStatus(filterStatus(undefined, false));
+            if (provider.filtered) provider.setFilter(undefined);
+            return;
+        }
+        try {
+            const { files, limited } = await findFilterMatches(filterState);
+            if (generation !== filterGeneration) return;
+            const index = buildFilterIndex(files, vscode.workspace.workspaceFolders ?? [], limited);
+            const spec = JSON.stringify([filterState.include, filterState.exclude, filterState.useExcludeSettings]);
+            provider.setFilter(index, spec !== appliedSpec);
+            appliedSpec = spec;
+            view.description = 'filtered';
+            view.message = index.fileCount ? undefined : 'No files match the filter.';
+            filterView.setStatus(filterStatus(index, true));
+        } catch (error) {
+            if (generation === filterGeneration) filterView.setStatus(error instanceof Error ? error.message : String(error), true);
+        }
+    };
+    const scheduleFilter = () => {
+        clearTimeout(filterTimer);
+        filterTimer = setTimeout(() => void applyFilter(), 300);
+    };
+    const onFilesChanged = () => filterActive() ? scheduleFilter() : provider.scheduleRefresh();
+    const setFilterEnabled = async (enabled: boolean) => {
+        filterState = { ...filterState, enabled };
+        await context.workspaceState.update(filterKey, filterState);
+        await applyFilter();
+        if (enabled) {
+            await vscode.commands.executeCommand(`${explorerFilterViewId}.focus`).then(undefined, () => undefined);
+            filterView.focus();
+        }
+    };
+
     context.subscriptions.push(
         provider, watcher, view,
-        watcher.onDidCreate(() => provider.scheduleRefresh()),
-        watcher.onDidDelete(() => provider.scheduleRefresh()),
-        vscode.workspace.onDidChangeWorkspaceFolders(() => provider.refresh()),
+        { dispose: () => clearTimeout(filterTimer) },
+        vscode.window.registerWebviewViewProvider(explorerFilterViewId, filterView, { webviewOptions: { retainContextWhenHidden: true } }),
+        watcher.onDidCreate(onFilesChanged),
+        watcher.onDidDelete(onFilesChanged),
+        vscode.workspace.onDidChangeWorkspaceFolders(() => filterActive() ? void applyFilter() : provider.refresh()),
         vscode.workspace.onDidChangeConfiguration(event => {
-            if (event.affectsConfiguration('bnd.explorer')) provider.refresh();
+            if (filterActive() && ['bnd.explorer', 'files.exclude', 'search.exclude'].some(key => event.affectsConfiguration(key))) {
+                void applyFilter();
+            } else if (event.affectsConfiguration('bnd.explorer')) {
+                provider.refresh();
+            }
         }),
         vscode.window.onDidChangeActiveTextEditor(editor => revealActive(editor?.document.uri)),
         vscode.window.tabGroups.onDidChangeTabs(() => revealActive()),
@@ -313,8 +398,11 @@ export function registerExplorerView(context: vscode.ExtensionContext, onRefresh
         view.onDidChangeVisibility(event => {
             if (event.visible) revealActive();
         }),
+        vscode.commands.registerCommand('bnd.explorer.showFilter', () => setFilterEnabled(true)),
+        vscode.commands.registerCommand('bnd.explorer.hideFilter', () => setFilterEnabled(false)),
         vscode.commands.registerCommand('bnd.explorer.refresh', () => {
-            provider.refresh();
+            if (filterActive()) void applyFilter();
+            else provider.refresh();
             onRefresh();
         }),
         vscode.commands.registerCommand('bnd.explorer.reloadWorkspace', async () => {
@@ -437,6 +525,7 @@ export function registerExplorerView(context: vscode.ExtensionContext, onRefresh
             await vscode.commands.executeCommand('vscode.diff', items[0].uri, items[1].uri, `${items[0].name} ↔ ${items[1].name}`);
         })),
     );
+    void applyFilter();
     if (view.visible) revealActive();
     return provider;
 }

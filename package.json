@@ -93,6 +93,12 @@
     "views": {
       "bnd": [
         {
+          "id": "bnd.explorer.filter",
+          "name": "Filter Explorer",
+          "type": "webview",
+          "when": "bnd.explorer.filterEnabled"
+        },
+        {
           "id": "bnd.explorer",
           "name": "Explorer",
           "contextualTitle": "bnd Workspace Files"
@@ -201,6 +207,18 @@
         "title": "Refresh Workspace Files",
         "category": "bnd",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "bnd.explorer.showFilter",
+        "title": "Show Explorer Filter",
+        "category": "bnd",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "bnd.explorer.hideFilter",
+        "title": "Hide Explorer Filter",
+        "category": "bnd",
+        "icon": "$(filter-filled)"
       },
       {
         "command": "bnd.explorer.reloadWorkspace",
@@ -1099,6 +1117,16 @@
           "group": "navigation@3"
         },
         {
+          "command": "bnd.explorer.showFilter",
+          "when": "view == bnd.explorer && !bnd.explorer.filterEnabled",
+          "group": "navigation@2.5"
+        },
+        {
+          "command": "bnd.explorer.hideFilter",
+          "when": "view == bnd.explorer && bnd.explorer.filterEnabled",
+          "group": "navigation@2.5"
+        },
+        {
           "command": "bnd.explorer.reloadWorkspace",
           "when": "view == bnd.explorer",
           "group": "navigation@4"
@@ -1580,6 +1608,14 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "bnd.explorer.showFilter",
+          "when": "!bnd.explorer.filterEnabled"
+        },
+        {
+          "command": "bnd.explorer.hideFilter",
+          "when": "bnd.explorer.filterEnabled"
+        },
         {
           "command": "bnd.explorer.openPreview",
           "when": "false"
