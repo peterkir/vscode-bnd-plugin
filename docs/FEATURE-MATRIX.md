@@ -161,7 +161,7 @@ Legend: ✓ full · ◐ partial / indirect · ✗ missing · – not applicable 
 | Go-to-definition | – | ✗ | ✓ via LSP | ✓ `-include` targets, workspace `-buildpath` projects | – | – | – |
 | References / rename / formatting | – | ✗ | ✗ | ✗ (formatting advertised false) | – | – | – |
 | Package decorators (exported `+`, DS icon) | – | ✓ | ✗ | ✗ | – | – | – |
-| Project explorer with bnd filters | – | ✓ Bndtools Explorer, working sets, perspective | ✓ bnd Explorer (file operations, exclude, drag-drop) | – | – | – | – |
+| Project explorer with bnd filters | – | ✓ Bndtools Explorer, working sets, perspective | ✓ bnd Explorer (file operations, exclude, Search-style include/exclude filter, drag-drop) | – | – | – | – |
 | Walkthrough / onboarding | – | ✗ | ✓ 8 walkthroughs | – | – | – | – |
 | Fallback when Java missing | – | – | ✓ Node LSP (completion / hover only) | – | – | – | – |
 | Transport | – | – | stdio / socket client | ✓ stdio, TCP socket | ✓ stdio (JSON-RPC 2.0, MCP SDK 2.0.1) | – | – |

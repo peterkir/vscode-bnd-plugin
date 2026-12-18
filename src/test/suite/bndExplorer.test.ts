@@ -12,6 +12,17 @@ import {
     revealActiveUri,
     uriForTabInput,
 } from '../../bndExplorer';
+import {
+    buildFilterGlobs,
+    buildFilterIndex,
+    expandBraces,
+    filterExpandLimit,
+    filterStatus,
+    findFilterMatches,
+    isFilterActive,
+    searchGlobs,
+    splitPatterns,
+} from '../../explorerFilter';
 
 const node = (file: string, directory = false): FileNode =>
     ({ uri: vscode.Uri.file(file), name: path.basename(file), directory });
@@ -92,7 +103,7 @@ suite('bnd workspace Explorer', () => {
     test('contributes its file tree before Repositories', () => {
         const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../package.json'), 'utf8'));
         assert.deepStrictEqual(manifest.contributes.views.bnd.map((view: { id: string }) => view.id),
-            ['bnd.explorer', 'bnd.repositories.search', 'bnd.repositories']);
+            ['bnd.explorer.filter', 'bnd.explorer', 'bnd.repositories.search', 'bnd.repositories']);
         assert.deepStrictEqual(manifest.contributes.configuration.properties['bnd.explorer.exclude'].default,
             ['.git', 'node_modules']);
     });
@@ -221,6 +232,122 @@ suite('bnd workspace Explorer', () => {
         assert.ok(String(entry.group).startsWith('navigation'));
         await vscode.extensions.getExtension('klibio.bnd')!.activate();
         assert.ok((await vscode.commands.getCommands(true)).includes('bnd.explorer.reloadWorkspace'));
+    });
+
+    test('translates filter patterns like the Search view', () => {
+        assert.deepStrictEqual(splitPatterns(' epp*/** , *.{bnd,bndrun},, '), ['epp*/**', '*.{bnd,bndrun}']);
+        assert.deepStrictEqual(expandBraces('a/{b,c{d,e}}/f'), ['a/b/f', 'a/cd/f', 'a/ce/f']);
+        assert.deepStrictEqual(expandBraces('a{b'), ['a{b']);
+        assert.deepStrictEqual(searchGlobs('epp*/**'), ['**/epp*/**']);
+        assert.deepStrictEqual(searchGlobs('*.java'), ['**/*.java', '**/*.java/**']);
+        assert.deepStrictEqual(searchGlobs('./cnf/'), ['cnf', 'cnf/**']);
+        assert.deepStrictEqual(searchGlobs('.\\cnf\\ext'), ['cnf/ext', 'cnf/ext/**']);
+        assert.deepStrictEqual(searchGlobs('**/gen'), ['**/gen', '**/gen/**']);
+        assert.deepStrictEqual(searchGlobs('./'), ['**']);
+        assert.deepStrictEqual(searchGlobs('*.{bnd,bndrun}'), ['**/*.bnd', '**/*.bnd/**', '**/*.bndrun', '**/*.bndrun/**']);
+
+        assert.ok(!isFilterActive({ include: ' , ', exclude: '', useExcludeSettings: true }));
+        assert.ok(isFilterActive({ include: '', exclude: '*.java', useExcludeSettings: true }));
+        const settings = { files: { '**/.git': true, out: true, hidden: false }, search: { '**/bin': true }, names: ['node_modules'] };
+        assert.deepStrictEqual(buildFilterGlobs({ include: 'epp*/**', exclude: '*.java', useExcludeSettings: true }, settings), {
+            include: '**/epp*/**',
+            exclude: '{**/*.java,**/*.java/**,**/node_modules,**/node_modules/**,**/.git,**/.git/**,out,out/**,**/bin,**/bin/**}',
+        });
+        assert.deepStrictEqual(buildFilterGlobs({ include: '', exclude: '', useExcludeSettings: false }, { ...settings, names: [] }),
+            { include: '**/*', exclude: null });
+        assert.deepStrictEqual(buildFilterGlobs({ include: 'a, b', exclude: '', useExcludeSettings: false }, { names: ['.git'] }), {
+            include: '{**/a,**/a/**,**/b,**/b/**}', exclude: '{**/.git,**/.git/**}',
+        });
+    });
+
+    test('shows only matching files and their folders while filtered', async () => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'bnd-explorer-filter-'));
+        const provider = new BndExplorerProvider(async () => [vscode.Uri.file(directory)]);
+        try {
+            const workspace = vscode.Uri.file(directory);
+            const folder: vscode.WorkspaceFolder = { uri: workspace, name: 'ws', index: 0 };
+            const file = (...parts: string[]) => vscode.Uri.joinPath(workspace, ...parts);
+            fs.mkdirSync(path.join(directory, 'epp.2026-12'));
+            fs.writeFileSync(path.join(directory, 'epp.2026-12', 'java.bndrun'), '');
+            fs.writeFileSync(path.join(directory, 'other.txt'), '');
+            const index = buildFilterIndex([
+                file('epp.2026-12', 'java.bndrun'), file('epp.2026-12', 'bnd.bnd'), file('epp.2026-12', 'sub', 'a.bnd'),
+                file('epp.common', 'b.bnd'), vscode.Uri.file(path.join(os.tmpdir(), 'outside.bnd')),
+            ], [folder]);
+            assert.strictEqual(index.fileCount, 4);
+            assert.deepStrictEqual([...index.dirs].sort(), [
+                workspace.toString(), file('epp.2026-12').toString(), file('epp.2026-12', 'sub').toString(), file('epp.common').toString(),
+            ].sort());
+
+            const root: FileNode = { uri: workspace, name: 'ws', directory: true, root: true };
+            const plainId = provider.getTreeItem(node(path.join(directory, 'epp.2026-12'), true)).id;
+            provider.setFilter(index, true);
+            assert.ok(provider.filtered);
+            const children = await provider.getChildren(root);
+            assert.deepStrictEqual(children.map(child => child.name), ['epp.2026-12', 'epp.common']);
+            assert.deepStrictEqual((await provider.getChildren(children[0])).map(child => child.name), ['sub', 'bnd.bnd', 'java.bndrun']);
+            const folderItem = provider.getTreeItem(children[0]);
+            assert.strictEqual(folderItem.collapsibleState, vscode.TreeItemCollapsibleState.Expanded);
+            assert.notStrictEqual(folderItem.id, plainId, 'a new filter discards the remembered expansion state');
+            provider.setFilter(index);
+            assert.strictEqual(provider.getTreeItem(children[0]).id, folderItem.id, 'refreshing the same filter keeps the state');
+
+            provider.setFilter({ ...index, fileCount: filterExpandLimit + 1 }, true);
+            assert.strictEqual(provider.getTreeItem(children[0]).collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
+
+            provider.setFilter(buildFilterIndex([], [folder]), true);
+            assert.deepStrictEqual(await provider.getChildren(), []);
+
+            provider.setFilter(undefined);
+            assert.ok(!provider.filtered);
+            assert.deepStrictEqual((await provider.getChildren(root)).map(child => child.name), ['epp.2026-12', 'other.txt']);
+            assert.strictEqual(provider.getTreeItem(children[0]).id, plainId);
+        } finally {
+            provider.dispose();
+            fs.rmSync(directory, { recursive: true, force: true });
+        }
+    });
+
+    test('reports filter results in the filter header', () => {
+        const index = (fileCount: number, limited = false) => ({ dirs: new Set<string>(), children: new Map(), fileCount, limited });
+        assert.strictEqual(filterStatus(undefined, false), 'Type patterns to filter the tree.');
+        assert.strictEqual(filterStatus(index(0), true), 'No files match the filter.');
+        assert.strictEqual(filterStatus(index(1), true), '1 matching file');
+        assert.strictEqual(filterStatus(index(16), true), '16 matching files');
+        assert.match(filterStatus(index(10, true), true), /first 10 matching files/);
+    });
+
+    test('finds filter matches with workspace-relative include and exclude patterns', async function () {
+        const folder = vscode.workspace.workspaceFolders?.find(candidate =>
+            fs.existsSync(path.join(candidate.uri.fsPath, 'src', 'explorerFilter.ts')));
+        if (!folder) this.skip();
+        const spec = { include: './src/explorerFilter.ts, ./src/bndExplorer.ts', exclude: '', useExcludeSettings: true };
+        const found = await findFilterMatches(spec);
+        assert.deepStrictEqual(found.files.map(uri => path.basename(uri.fsPath)).sort(), ['bndExplorer.ts', 'explorerFilter.ts']);
+        assert.strictEqual(found.limited, false);
+        assert.deepStrictEqual((await findFilterMatches({ ...spec, exclude: 'bndExplorer*' })).files.map(uri => path.basename(uri.fsPath)),
+            ['explorerFilter.ts']);
+        const limited = await findFilterMatches({ ...spec, include: './src/*.ts' }, 1);
+        assert.strictEqual(limited.files.length, 1);
+        assert.strictEqual(limited.limited, true);
+    });
+
+    test('toggles the Search-style filter header from the explorer title bar', async () => {
+        const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../package.json'), 'utf8'));
+        const view = manifest.contributes.views.bnd.find((entry: { id: string }) => entry.id === 'bnd.explorer.filter');
+        assert.strictEqual(view.type, 'webview');
+        assert.strictEqual(view.when, 'bnd.explorer.filterEnabled');
+        const title = manifest.contributes.menus['view/title'];
+        const show = title.find((item: { command: string }) => item.command === 'bnd.explorer.showFilter');
+        const hide = title.find((item: { command: string }) => item.command === 'bnd.explorer.hideFilter');
+        assert.strictEqual(show.when, 'view == bnd.explorer && !bnd.explorer.filterEnabled');
+        assert.strictEqual(hide.when, 'view == bnd.explorer && bnd.explorer.filterEnabled');
+        assert.strictEqual(show.group, hide.group);
+        await vscode.extensions.getExtension('klibio.bnd')!.activate();
+        const commands = await vscode.commands.getCommands(true);
+        assert.ok(commands.includes('bnd.explorer.showFilter') && commands.includes('bnd.explorer.hideFilter'));
+        await vscode.commands.executeCommand('bnd.explorer.showFilter');
+        await vscode.commands.executeCommand('bnd.explorer.hideFilter');
     });
 
     test('names copies like the built-in Explorer', () => {

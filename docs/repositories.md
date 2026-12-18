@@ -37,6 +37,15 @@ Dragging moves files inside the tree; files dropped from outside are copied. On 
 
 **Exclusions.** The setting `bnd.explorer.exclude` lists exact file or folder names that are hidden at every level. The default is `.git` and `node_modules`. It is independent of `files.exclude` and takes no glob patterns.
 
+**Filter.** The funnel button in the Explorer title bar (**Show Explorer Filter** / **Hide Explorer Filter**) turns a Search-style filter on and off. While it is on, a **Filter Explorer** section above the tree offers the **files to include** and **files to exclude** boxes of VS Code's Search view, and the tree shows only matching files and the folders that contain them. Hiding the filter shows the whole tree again; the patterns are kept per workspace for the next time.
+
+- Patterns are comma separated globs with Search semantics: `*.bnd` or `epp*/**` match at any depth, `./cnf` is relative to the workspace folder, and a matching folder includes its content. `{a,b}` groups are supported.
+- The **Use Exclude Settings** button in the exclude box also applies `files.exclude` and `search.exclude` (on by default). `bnd.explorer.exclude` always applies. Ignore files such as `.gitignore` are not applied, because the VS Code extension API cannot read them; add such folders to the exclude box or to `search.exclude`.
+- The section reports the number of matching files. Up to 500 matches start expanded; more matches start collapsed, and at most 10,000 files are listed.
+- The tree follows created and deleted files while the filter is on. Drag the section border to resize it.
+
+![bnd Explorer filtered to bnd files of the tester projects, excluding Java files]({{ '/images/explorer-filter.png' | relative_url }})
+
 Context-menu entries that other extensions add to the built-in Explorer are not available here. Use **Reveal in Explorer View** to reach them in the built-in Explorer.
 
 When no bnd workspace is found, the Explorer shows the [workspace wizards]({{ '/workspace-wizards/' | relative_url }}) instead.
