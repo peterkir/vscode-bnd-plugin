@@ -16,11 +16,13 @@ import {
     formatEntry,
     instructionAt,
     isStandaloneBndrun,
+    jarsFromArguments,
     packageFilter,
     parseActionLabel,
     repositoriesListCommand,
     serviceFilter,
     versionRangeFilter,
+    writableRepositories,
 } from '../../bndRepositories';
 import { executeServerCommand } from '../../extension';
 
@@ -114,6 +116,39 @@ suite('Repositories view', () => {
         assert.strictEqual(instructionAt(line => lines[line], 2), '-runrequires');
         assert.strictEqual(instructionAt(line => lines[line], 3), '-buildpath');
         assert.strictEqual(instructionAt(() => '# comment', 0), undefined);
+    });
+
+    test('collects the jars and the writable repositories for Add to Repository', async () => {
+        const jar = vscode.Uri.file(path.join(os.tmpdir(), 'ws', 'libs', 'a.JAR'));
+        const other = vscode.Uri.file(path.join(os.tmpdir(), 'ws', 'libs', 'b.jar'));
+        const text = vscode.Uri.file(path.join(os.tmpdir(), 'ws', 'notes.txt'));
+        assert.deepStrictEqual(jarsFromArguments(jar), [jar]);
+        assert.deepStrictEqual(jarsFromArguments({ uri: jar }, [{ uri: jar }, { uri: other }, other, { uri: text }]), [jar, other]);
+        assert.deepStrictEqual(jarsFromArguments(text), []);
+        assert.deepStrictEqual(jarsFromArguments(undefined), []);
+
+        let repositories: unknown[] = [{ ...repo, index: 0, name: 'ws', kind: 'workspace', writable: false }, repo, { ...repo, index: 2, name: 'Second' }];
+        const requested: string[] = [];
+        const root = vscode.Uri.file(path.join(os.tmpdir(), 'ws'));
+        const provider = new RepositoriesProvider({
+            supports: async () => true,
+            execute: async (command, args) => {
+                requested.push(`${command} ${(args[0] as Record<string, unknown>).workspace}`);
+                return { repositories };
+            },
+        }, async () => [root], undefined, async () => true);
+        try {
+            await assert.rejects(writableRepositories(provider, jar), /Open a bnd workspace/);
+            await provider.getChildren();
+            const found = await writableRepositories(provider, jar);
+            assert.strictEqual(found.ws, root.toString());
+            assert.deepStrictEqual(found.repos.map(entry => entry.name), ['Local', 'Second']);
+            assert.deepStrictEqual(requested, [`${repositoriesListCommand} ${root.toString()}`]);
+            repositories = [{ ...repo, index: 0, name: 'ws', kind: 'workspace', writable: false }];
+            await assert.rejects(writableRepositories(provider, jar), /no writable repository/);
+        } finally {
+            provider.dispose();
+        }
     });
 
     test('reports unsupported servers and builds tree levels from server responses', async () => {
@@ -287,7 +322,7 @@ suite('Repositories view', () => {
         await extension.activate();
         const commands = await vscode.commands.getCommands(true);
         for (const command of ['bnd.repositories.refresh', 'bnd.repositories.showFeatures', 'bnd.repositories.showFilter', 'bnd.repositories.hideFeatures',
-            'bnd.repositories.goOffline', 'bnd.repositories.addFiles', 'bnd.repositories.actions', 'bnd.repositories.openJar']) {
+            'bnd.repositories.goOffline', 'bnd.repositories.addFiles', 'bnd.repositories.addJars', 'bnd.repositories.actions', 'bnd.repositories.openJar']) {
             assert.ok(commands.includes(command), `Missing ${command}`);
         }
     });

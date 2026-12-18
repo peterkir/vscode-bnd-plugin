@@ -75,7 +75,7 @@ Language server, view, and wizard commands use the prefix **bnd:**; CLI commands
 | bnd: Select Language Server JAR... | Choose bundled, release, snapshot, URL, or local JAR. |
 | bnd: Check Dependencies | Check Java, the language server JAR, the bnd CLI JAR, the Red Hat Java extension and the download repositories, and offer a fix for each problem. |
 | bnd: Build Project (LSP) / Clean Project (LSP) / Baseline Project (LSP) | Build, clean, or baseline without the CLI. |
-| bnd: Resolve Runbundles (LSP) | Dry-run resolve of a `.bndrun`. |
+| bnd: Resolve Runbundles (LSP) | Resolve a `.bndrun` or `bnd.bnd` and write changed `-runbundles`; also in the bnd Explorer, editor context and editor title menus of files with `-runrequires`. |
 | bnd: Export Run (LSP)... | Export an executable JAR or a run bundles folder. |
 | bnd: Evaluate Macro (LSP) | Evaluate a macro expression. |
 | bnd: Automatic Build Status... | Enable or disable automatic build, or show its output. |

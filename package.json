@@ -519,17 +519,20 @@
       {
         "command": "bnd.lsp.resolve",
         "title": "Resolve Runbundles (LSP)",
-        "category": "bnd"
+        "category": "bnd",
+        "icon": "$(sync)"
       },
       {
         "command": "bnd.lsp.buildProject",
         "title": "Build Project (LSP)",
-        "category": "bnd"
+        "category": "bnd",
+        "icon": "$(tools)"
       },
       {
         "command": "bnd.lsp.cleanProject",
         "title": "Clean Project (LSP)",
-        "category": "bnd"
+        "category": "bnd",
+        "icon": "$(clear-all)"
       },
       {
         "command": "bnd.lsp.baseline",
@@ -539,6 +542,12 @@
       {
         "command": "bnd.lsp.export",
         "title": "Export Run (LSP)...",
+        "category": "bnd",
+        "icon": "$(package)"
+      },
+      {
+        "command": "bnd.repositories.addJars",
+        "title": "Add to Repository...",
         "category": "bnd"
       },
       {
@@ -1212,28 +1221,43 @@
           "group": "1_bnd_build@2"
         },
         {
+          "command": "bnd.lsp.baseline",
+          "when": "view == bnd.explorer && viewItem =~ /\\bbuildable\\b/",
+          "group": "1_bnd_build@3"
+        },
+        {
+          "command": "bnd.repositories.addJars",
+          "when": "view == bnd.explorer && viewItem =~ /\\bjar\\b/",
+          "group": "1_bnd_tools@5"
+        },
+        {
+          "command": "bnd.lsp.resolve",
+          "when": "view == bnd.explorer && viewItem =~ /\\bresolve\\b/",
+          "group": "1_bnd_launch@0"
+        },
+        {
           "command": "bnd.launch.run",
-          "when": "view == bnd.explorer && viewItem =~ /\\blaunch\\b/",
+          "when": "view == bnd.explorer && viewItem =~ /\\brunnable\\b/",
           "group": "1_bnd_launch@1"
         },
         {
           "command": "bnd.launch.debug",
-          "when": "view == bnd.explorer && viewItem =~ /\\blaunch\\b/",
+          "when": "view == bnd.explorer && viewItem =~ /\\brunnable\\b/",
           "group": "1_bnd_launch@2"
         },
         {
           "command": "bnd.launch.runTests",
-          "when": "view == bnd.explorer && viewItem =~ /\\blaunch\\b/",
+          "when": "view == bnd.explorer && viewItem =~ /\\btestable\\b/",
           "group": "1_bnd_launch@3"
         },
         {
           "command": "bnd.launch.debugTests",
-          "when": "view == bnd.explorer && viewItem =~ /\\blaunch\\b/",
+          "when": "view == bnd.explorer && viewItem =~ /\\btestable\\b/",
           "group": "1_bnd_launch@4"
         },
         {
           "command": "bnd.lsp.export",
-          "when": "view == bnd.explorer && viewItem =~ /\\blaunch\\b/",
+          "when": "view == bnd.explorer && viewItem =~ /\\brunnable\\b/",
           "group": "1_bnd_launch@5"
         },
         {
@@ -1395,26 +1419,61 @@
       "editor/title/run": [
         {
           "command": "bnd.launch.run",
-          "when": "resourceScheme == file && (resourceExtname == .bndrun || resourceFilename == bnd.bnd)",
+          "when": "resourceScheme == file && resourcePath in bnd.runnableFiles",
           "group": "bnd@1"
         },
         {
           "command": "bnd.launch.debug",
-          "when": "resourceScheme == file && (resourceExtname == .bndrun || resourceFilename == bnd.bnd)",
+          "when": "resourceScheme == file && resourcePath in bnd.runnableFiles",
           "group": "bnd@2"
         },
         {
           "command": "bnd.launch.runTests",
-          "when": "resourceScheme == file && (resourceExtname == .bndrun || resourceFilename == bnd.bnd)",
+          "when": "resourceScheme == file && resourcePath in bnd.testableFiles",
           "group": "bnd@3"
         },
         {
           "command": "bnd.launch.debugTests",
-          "when": "resourceScheme == file && (resourceExtname == .bndrun || resourceFilename == bnd.bnd)",
+          "when": "resourceScheme == file && resourcePath in bnd.testableFiles",
           "group": "bnd@4"
+        },
+        {
+          "command": "bnd.lsp.export",
+          "when": "resourceScheme == file && resourcePath in bnd.runnableFiles",
+          "group": "bnd@5"
         }
       ],
       "editor/title": [
+        {
+          "command": "bnd.lsp.resolve",
+          "when": "resourceScheme == file && resourcePath in bnd.resolvableFiles",
+          "group": "navigation"
+        },
+        {
+          "command": "bnd.lsp.buildProject",
+          "when": "resourceScheme == file && resourceExtname == .bnd",
+          "group": "navigation@5"
+        },
+        {
+          "command": "bnd.lsp.cleanProject",
+          "when": "resourceScheme == file && resourceExtname == .bnd",
+          "group": "1_bnd@3"
+        },
+        {
+          "command": "bnd.lsp.baseline",
+          "when": "resourceScheme == file && resourceExtname == .bnd",
+          "group": "1_bnd@4"
+        },
+        {
+          "command": "bnd.resolution.add",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(bnd|jar)$/i",
+          "group": "1_bnd@5"
+        },
+        {
+          "command": "bnd.repositories.addJars",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.jar$/i",
+          "group": "1_bnd@6"
+        },
         {
           "command": "bnd.showEffective",
           "when": "resourceScheme == file && resourceExtname =~ /\\.(bnd|bndrun)$/ && activeCustomEditorId != bnd.effective",
@@ -1436,7 +1495,44 @@
           "group": "navigation"
         }
       ],
+      "editor/context": [
+        {
+          "command": "bnd.lsp.resolve",
+          "when": "resourceScheme == file && resourcePath in bnd.resolvableFiles",
+          "group": "bnd@1"
+        },
+        {
+          "command": "bnd.lsp.buildProject",
+          "when": "resourceScheme == file && resourceExtname == .bnd",
+          "group": "bnd@2"
+        },
+        {
+          "command": "bnd.lsp.cleanProject",
+          "when": "resourceScheme == file && resourceExtname == .bnd",
+          "group": "bnd@3"
+        },
+        {
+          "command": "bnd.lsp.baseline",
+          "when": "resourceScheme == file && resourceExtname == .bnd",
+          "group": "bnd@4"
+        },
+        {
+          "command": "bnd.resolution.add",
+          "when": "resourceScheme == file && resourceExtname == .bnd",
+          "group": "bnd@5"
+        },
+        {
+          "command": "bnd.lsp.expandMacro",
+          "when": "editorHasSelection && editorLangId == bnd",
+          "group": "bnd@6"
+        }
+      ],
       "explorer/context": [
+        {
+          "command": "bnd.repositories.addJars",
+          "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.jar$/i",
+          "group": "navigation@21"
+        },
         {
           "command": "bnd.jar.open",
           "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.jar$/i",
@@ -1454,27 +1550,27 @@
         },
         {
           "command": "bnd.launch.run",
-          "when": "resourceScheme == file && (resourceExtname == .bndrun || resourceFilename == bnd.bnd)",
+          "when": "resourcePath in bnd.runnableFiles",
           "group": "bnd_launch@1"
         },
         {
           "command": "bnd.launch.debug",
-          "when": "resourceScheme == file && (resourceExtname == .bndrun || resourceFilename == bnd.bnd)",
+          "when": "resourcePath in bnd.runnableFiles",
           "group": "bnd_launch@2"
         },
         {
           "command": "bnd.launch.runTests",
-          "when": "resourceScheme == file && (resourceExtname == .bndrun || resourceFilename == bnd.bnd)",
+          "when": "resourcePath in bnd.testableFiles",
           "group": "bnd_launch@3"
         },
         {
           "command": "bnd.launch.debugTests",
-          "when": "resourceScheme == file && (resourceExtname == .bndrun || resourceFilename == bnd.bnd)",
+          "when": "resourcePath in bnd.testableFiles",
           "group": "bnd_launch@4"
         },
         {
           "command": "bnd.lsp.export",
-          "when": "resourceScheme == file && (resourceExtname == .bndrun || resourceFilename == bnd.bnd)",
+          "when": "resourcePath in bnd.runnableFiles",
           "group": "bnd_launch@5"
         },
         {
@@ -1720,6 +1816,10 @@
         },
         {
           "command": "bnd.repositories.addFiles",
+          "when": "false"
+        },
+        {
+          "command": "bnd.repositories.addJars",
           "when": "false"
         },
         {

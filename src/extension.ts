@@ -31,7 +31,7 @@ import { cliPaletteVisible, registerCliCommands, setCliPaletteVisible } from './
 import { registerExplorerView } from './bndExplorer';
 import { findBndWorkspaces } from './bndRepositories';
 import { registerExportCommand } from './bndExport';
-import { registerLaunchSupport, resolveJavaCommandExecutable } from './bndLaunch';
+import { isLaunchTarget, registerLaunchSupport, resolveJavaCommandExecutable } from './bndLaunch';
 import { registerWorkspaceWizards } from './bndWizards';
 import { RepositoriesProvider, registerRepositoriesView } from './bndRepositories';
 import { EclipseInstance } from './eclipseCoexistence';
@@ -45,6 +45,7 @@ import { cmdSelectServerJar, refreshServerJar, resolveServerJar } from './server
 import { BuildInfo, presentServerStatus, presentVersions, ServerKind, ServerStatus } from './serverStatus';
 import { ProtocolResyncStream } from './serverStream';
 import { registerWorkspacePrompt } from './workspacePrompt';
+import { registerRunFiles } from './runFiles';
 
 let client: LanguageClient | undefined;
 let clientReady: Promise<void> | undefined;
@@ -75,6 +76,14 @@ export function resolveBndrunUri(uri: vscode.Uri): string {
     return uri.toString().replace(/^file:\/\/\/([a-z])%3A/i, 'file:///$1:');
 }
 
+/** Summarizes a `bnd.resolve` reply; throws the server's error for a failed resolution. */
+export function resolveResultMessage(name: string, result: unknown): string {
+    const reply = (result && typeof result === 'object' ? result : {}) as Record<string, unknown>;
+    if ('error' in reply) throw new Error(String(reply.error));
+    if (reply.success === false) throw new Error(`${name} could not be resolved.`);
+    return `bnd resolved ${name}: -runbundles ${reply.written === true ? 'updated' : 'unchanged'}.`;
+}
+
 export interface BndExtensionApi {
     getServerStatus(): ServerStatus;
     getParallelEclipse(): EclipseInstance[];
@@ -102,6 +111,10 @@ function renderAutoBuild(state: AutoBuildState): void {
 // Commands run from a tree view receive the tree node instead of a Uri.
 function commandTarget(arg: vscode.Uri | { uri?: vscode.Uri } | undefined): vscode.Uri | undefined {
     return arg instanceof vscode.Uri ? arg : arg?.uri;
+}
+
+function uniqueUris(uris: vscode.Uri[]): vscode.Uri[] {
+    return [...new Map(uris.map(uri => [uri.toString(), uri])).values()];
 }
 
 /**
@@ -279,7 +292,9 @@ export function activate(context: vscode.ExtensionContext): BndExtensionApi {
     context.subscriptions.push(bndStatusItem);
     registerAutoBuild(context);
     const eclipse = registerEclipseCoexistence(context, outputChannel);
-    registerExplorerView(context, () => void requestAutoBuild());
+    const runFiles = registerRunFiles(context);
+    const explorer = registerExplorerView(context, () => void requestAutoBuild(), (capability, uri) => runFiles.can(capability, uri));
+    context.subscriptions.push(runFiles.onDidChange(() => explorer.refresh()));
     registerWorkspaceWizards(context, {
         supports: supportsServerCommand,
         execute: async (command, args, token) => {
@@ -472,10 +487,15 @@ export function activate(context: vscode.ExtensionContext): BndExtensionApi {
 
     // LSP-backed helper commands
     context.subscriptions.push(
-        vscode.commands.registerCommand('bnd.lsp.resolve', async (uri?: vscode.Uri) => {
-            const targetUri = uri ?? vscode.window.activeTextEditor?.document.uri;
-            if (!targetUri || !targetUri.fsPath.endsWith('.bndrun')) {
-                vscode.window.showWarningMessage('Please open or select a .bndrun file to resolve.');
+        vscode.commands.registerCommand('bnd.lsp.resolve', async (arg?: vscode.Uri | { uri?: vscode.Uri }, selection?: unknown) => {
+            // A tree view passes the clicked item and the whole selection.
+            const picked = Array.isArray(selection) && selection.length > 1
+                ? selection.map(item => commandTarget(item as vscode.Uri | { uri?: vscode.Uri }))
+                : [commandTarget(arg) ?? vscode.window.activeTextEditor?.document.uri];
+            const targets = uniqueUris(picked.filter((uri): uri is vscode.Uri =>
+                !!uri && uri.scheme === 'file' && isLaunchTarget(uri.fsPath)));
+            if (!targets.length) {
+                vscode.window.showWarningMessage('Please open or select a .bndrun or bnd.bnd file to resolve.');
                 return;
             }
             if (!client) {
@@ -487,14 +507,34 @@ export function activate(context: vscode.ExtensionContext): BndExtensionApi {
                     vscode.window.showWarningMessage('The selected bnd Language Server does not support resolution.');
                     return;
                 }
-                const res = await client.sendRequest('workspace/executeCommand', {
-                    command: 'bnd.resolve',
-                    arguments: [resolveBndrunUri(targetUri)],
-                });
-                if (res && typeof res === 'object' && 'error' in res) {
-                    throw new Error(String(res.error));
+                const active = client;
+                const done: string[] = [];
+                const failed: string[] = [];
+                for (const targetUri of targets) {
+                    const document = vscode.workspace.textDocuments.find(doc => doc.uri.toString() === targetUri.toString());
+                    if (document?.isDirty) await document.save();
+                    const name = path.basename(targetUri.fsPath);
+                    try {
+                        const res = await vscode.window.withProgress({
+                            location: vscode.ProgressLocation.Notification,
+                            title: `bnd: resolving ${name}`,
+                        }, () => active.sendRequest('workspace/executeCommand', {
+                            command: 'bnd.resolve',
+                            arguments: [resolveBndrunUri(targetUri)],
+                        }));
+                        done.push(resolveResultMessage(name, res));
+                    } catch (err: any) {
+                        const message = String(err?.message ?? err);
+                        failed.push(message.startsWith('Resolution failed') ? message : `Resolution failed: ${message}`);
+                    }
                 }
-                vscode.window.showInformationMessage(`bnd resolution completed: ${JSON.stringify(res)}`);
+                if (targets.length === 1) {
+                    if (failed.length) vscode.window.showErrorMessage(failed[0]);
+                    else vscode.window.showInformationMessage(done[0]);
+                } else {
+                    if (failed.length) vscode.window.showErrorMessage(`${failed.length} of ${targets.length} resolutions failed: ${failed.join(' | ')}`);
+                    else vscode.window.showInformationMessage(`bnd resolved ${targets.length} files.`);
+                }
             } catch (err: any) {
                 vscode.window.showErrorMessage(`Resolution failed: ${err?.message ?? err}`);
             }
@@ -568,8 +608,8 @@ export function activate(context: vscode.ExtensionContext): BndExtensionApi {
     );
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('bnd.lsp.baseline', async (uri?: vscode.Uri) => {
-            const targetUri = uri ?? vscode.window.activeTextEditor?.document.uri;
+        vscode.commands.registerCommand('bnd.lsp.baseline', async (arg?: vscode.Uri | { uri?: vscode.Uri }) => {
+            const targetUri = commandTarget(arg) ?? vscode.window.activeTextEditor?.document.uri;
             if (!targetUri) {
                 vscode.window.showWarningMessage('Please open a bnd file in a project.');
                 return;
@@ -632,9 +672,11 @@ export function activate(context: vscode.ExtensionContext): BndExtensionApi {
     context.subscriptions.push(
         vscode.commands.registerCommand('bnd.lsp.expandMacro', async () => {
             const editor = vscode.window.activeTextEditor;
+            const selected = editor && !editor.selection.isEmpty && editor.selection.isSingleLine
+                ? editor.document.getText(editor.selection).trim() : '';
             const expr = await vscode.window.showInputBox({
                 prompt: 'Enter bnd macro expression to evaluate (e.g. ${bsn} or ${tstamp})',
-                value: '${tstamp}',
+                value: selected || '${tstamp}',
             });
             if (!expr) {
                 return;

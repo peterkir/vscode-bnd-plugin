@@ -44,6 +44,23 @@ suite('bnd workspace Explorer', () => {
         }
     });
 
+    test('tags run files with the capabilities that enable their menu entries', () => {
+        const capable = vscode.Uri.file(path.join(os.tmpdir(), 'p', 'launch.bndrun'));
+        const provider = new BndExplorerProvider(async () => [],
+            (capability, uri) => uri.toString() === capable.toString() && capability !== 'test');
+        try {
+            const tags = (file: string) => String(provider.getTreeItem(node(file)).contextValue);
+            assert.match(tags(capable.fsPath), /\bresolve\b/);
+            assert.match(tags(capable.fsPath), /\brunnable\b/);
+            assert.doesNotMatch(tags(capable.fsPath), /\btestable\b/);
+            const plain = tags(path.join(os.tmpdir(), 'p', 'bnd.bnd'));
+            assert.match(plain, /\blaunch\b/);
+            assert.doesNotMatch(plain, /\b(resolve|runnable|testable)\b/);
+        } finally {
+            provider.dispose();
+        }
+    });
+
     test('returns an empty tree for deleted directories instead of throwing', async () => {
         const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'bnd-explorer-deleted-'));
         const provider = new BndExplorerProvider();
@@ -84,10 +101,10 @@ suite('bnd workspace Explorer', () => {
         const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../package.json'), 'utf8'));
         const menus = manifest.contributes.menus['view/item/context']
             .filter((item: { when: string }) => item.when.startsWith('view == bnd.explorer'));
-        const provider = new BndExplorerProvider();
+        const provider = new BndExplorerProvider(undefined, (_capability, uri) => /\.bndrun$|[\\/]bnd\.bnd$/.test(uri.fsPath));
         const cases: [string, boolean, string[]][] = [
-            ['app.bndrun', false, ['launch', 'effective']],
-            ['bnd.bnd', false, ['launch', 'effective', 'resolution', 'buildable']],
+            ['app.bndrun', false, ['launch', 'runnable', 'testable', 'effective']],
+            ['bnd.bnd', false, ['launch', 'runnable', 'testable', 'effective', 'resolution', 'buildable']],
             ['other.bnd', false, ['effective', 'resolution', 'buildable']],
             ['bundle.JAR', false, ['jar', 'resolution']],
             ['notes.txt', false, []],
@@ -95,8 +112,8 @@ suite('bnd workspace Explorer', () => {
             ['bnd.bnd', true, []],
         ];
         const tools: Record<string, string> = {
-            'bnd.launch.run': 'launch', 'bnd.launch.debug': 'launch',
-            'bnd.launch.runTests': 'launch', 'bnd.launch.debugTests': 'launch',
+            'bnd.launch.run': 'runnable', 'bnd.launch.debug': 'runnable', 'bnd.lsp.export': 'runnable',
+            'bnd.launch.runTests': 'testable', 'bnd.launch.debugTests': 'testable',
             'bnd.showEffective': 'effective', 'bnd.showEffectiveToSide': 'effective',
             'bnd.jar.open': 'jar', 'bnd.resolution.add': 'resolution',
         };

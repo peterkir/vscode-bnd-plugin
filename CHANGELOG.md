@@ -3,9 +3,18 @@
 ## 0.38.0 (Unreleased)
 
 ### Added
+- **Resolve Runbundles** in the bnd Explorer context menu, the editor context menu, and the editor title bar of `.bndrun` and `bnd.bnd` files that declare `-runrequires` or a merged `-runrequires.*` key, directly or in a file included with `-include`. The menus follow unsaved edits and changes to included files.
+- **bnd: Resolve Runbundles (LSP)** also resolves `bnd.bnd` files, like the Bndtools Run tab, saves unsaved edits first, shows progress, and reports whether `-runbundles` were updated instead of the raw server reply. In the bnd Explorer it resolves a multi-selection.
+- Run/Debug OSGi and Export Run in the menus appear only on `.bndrun` files and on `bnd.bnd` files with `-runfw` or `-runbundles`; Run/Debug OSGi tests only on files with `-testpath`; an `-include`d file counts.
+- **Export Run** in the editor title run menu.
+- **Build Project**, **Clean Project** and **Baseline Project** in the editor context and title menus of `.bnd` files; **Baseline Project** in the bnd Explorer context menu of `.bnd` files.
+- **Evaluate Macro** in the editor context menu of bnd files with a selection; a single-line selection pre-fills the expression.
+- **Add Resource to Resolution View...** in the editor context menu of `.bnd` files and the editor title menu of `.bnd` and `.jar` files.
+- **Add to Repository...** (`bnd.repositories.addJars`) for `.jar` files in the Explorer, bnd Explorer and editor title menu: copies the JARs into a writable repository of the workspace.
 - Opening a `.bnd` or `.bndrun` file that does not declare `-standalone` (directly or via `-include`) inside an unloaded enclosing bnd workspace (`cnf/build.bnd` in an ancestor directory) now prompts to **Add to Workspace** or **Open Workspace** for the parent directory containing `cnf`, and switches to the **bnd** Activity Bar view.
 
 ### Fixed
+- The documentation no longer describes **bnd: Resolve Runbundles (LSP)** as a dry run; it writes changed `-runbundles` back to the file.
 - Bundled Java language server (`bndtools/bnd#7602`): `${.}` is now expanded to the document directory (matching bnd's `UTF8Properties.replaceHere`) in `-include` hovers, macro hovers, `-include` Go to Definition, and macro evaluation — including in standalone `.bndrun` and `.bnd` files without a loaded workspace. Resolved `-include` paths normalize `..` segments, strip `-`/`~` prefixes in Go to Definition, and macro completion offers `${.}` and uses standalone processors when no workspace is loaded.
 
 ## 0.37.3

@@ -115,21 +115,25 @@ After each build the markers of open bnd files are recomputed, so they match the
 
 ## Build, clean, and baseline commands
 
-These commands act on the project of the active or selected bnd file and do not need the bnd CLI. **Build Project** and **Clean Project** are also in the bnd Explorer context menu on folders and `.bnd` files.
+These commands act on the project of the active or selected bnd file and do not need the bnd CLI. **Build Project**, **Clean Project** and **Baseline Project** are also in the bnd Explorer context menu on `.bnd` files (Build and Clean also on folders), and in the editor context menu and editor title menu of `.bnd` files.
 
 | Command | Effect |
 |---|---|
 | **bnd: Build Project (LSP)** | Builds the project. On the workspace folder it builds all projects. |
 | **bnd: Clean Project (LSP)** | Cleans the project. On a workspace file such as `cnf/build.bnd` it cleans every project. |
 | **bnd: Baseline Project (LSP)** | Compares each bundle of the project with its `-baseline` repository and prints the per-package report to the **bnd Language Server** output channel. |
-| **bnd: Resolve Runbundles (LSP)** | Resolves the active or selected `.bndrun` file as a dry run and reports resolution errors. It does not modify the file. |
-| **bnd: Evaluate Macro (LSP)** | Evaluates a macro expression in the context of the current file. |
+| **bnd: Resolve Runbundles (LSP)** | Resolves the active or selected `.bndrun` or `bnd.bnd` file, writes the resulting `-runbundles` back to the file when they changed, and reports resolution errors. Unsaved edits are saved first. |
+| **bnd: Evaluate Macro (LSP)** | Evaluates a macro expression in the context of the current file. It is also in the editor context menu of a bnd file when text is selected; a single-line selection pre-fills the expression. |
 
-Use the [CLI commands]({{ '/cli/' | relative_url }}) when you need `bnd`'s exact terminal behavior, for example to write the resolved `-runbundles` back to the file.
+Use the [CLI commands]({{ '/cli/' | relative_url }}) when you need `bnd`'s exact terminal behavior.
+
+### Resolve from the context menu
+
+**Resolve Runbundles** is also in the bnd Explorer context menu, the editor context menu, and the editor title bar of `.bndrun` and `bnd.bnd` files that declare `-runrequires` or a merged key such as `-runrequires.extra`, either directly or in a file they include with `-include`. Include paths with `${.}` and `${workspace}` are followed; other macros and URLs are not. The menus follow unsaved edits and changes to included files. In the bnd Explorer you can select several files and resolve them in one go.
 
 ## Export a run
 
-**bnd: Export Run (LSP)...** exports the active or selected `.bndrun` or `bnd.bnd` file. It is also in the Explorer and bnd Explorer context menus. Choose
+**bnd: Export Run (LSP)...** exports the active or selected `.bndrun` or `bnd.bnd` file. It is also in the Explorer and bnd Explorer context menus and in the run menu of the editor title. Choose
 
 - **Executable JAR** (`bnd.executablejar`), started with `java -jar`, or
 - **Run bundles folder** (`bnd.runbundles`).

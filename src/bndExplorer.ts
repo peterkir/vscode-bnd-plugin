@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { findBndWorkspaces } from './bndRepositories';
+import type { RunCapability } from './runFiles';
 
 export const explorerViewId = 'bnd.explorer';
 const internalMime = 'application/vnd.code.tree.bnd.explorer';
@@ -98,7 +99,8 @@ export class BndExplorerProvider implements vscode.TreeDataProvider<FileNode>,
     readonly dropMimeTypes = [internalMime, 'text/uri-list'];
     private timer?: ReturnType<typeof setTimeout>;
 
-    constructor(private readonly findWorkspaces: () => Promise<vscode.Uri[]> = findBndWorkspaces) {}
+    constructor(private readonly findWorkspaces: () => Promise<vscode.Uri[]> = findBndWorkspaces,
+        private readonly can: (capability: RunCapability, uri: vscode.Uri) => boolean = () => false) {}
 
     refresh(): void {
         this.changed.fire(undefined);
@@ -156,6 +158,9 @@ export class BndExplorerProvider implements vscode.TreeDataProvider<FileNode>,
             const extension = path.posix.extname(filename);
             const contexts = ['bndExplorerFile'];
             if (extension === '.bndrun' || filename === 'bnd.bnd') contexts.push('launch');
+            if (this.can('run', node.uri)) contexts.push('runnable');
+            if (this.can('test', node.uri)) contexts.push('testable');
+            if (this.can('resolve', node.uri)) contexts.push('resolve');
             if (extension === '.bndrun') contexts.push('bndrun');
             if (extension === '.bnd' || extension === '.bndrun') contexts.push('effective');
             if (extension === '.bnd') contexts.push('buildable');
@@ -230,8 +235,9 @@ async function transferInto(sources: vscode.Uri[], folder: vscode.Uri, move: boo
     return created;
 }
 
-export function registerExplorerView(context: vscode.ExtensionContext, onRefresh: () => void = () => undefined): BndExplorerProvider {
-    const provider = new BndExplorerProvider();
+export function registerExplorerView(context: vscode.ExtensionContext, onRefresh: () => void = () => undefined,
+    can: (capability: RunCapability, uri: vscode.Uri) => boolean = () => false): BndExplorerProvider {
+    const provider = new BndExplorerProvider(findBndWorkspaces, can);
     const watcher = vscode.workspace.createFileSystemWatcher('**/*', false, true, false);
     const view = vscode.window.createTreeView(explorerViewId, {
         treeDataProvider: provider, dragAndDropController: provider, canSelectMany: true, showCollapseAll: true,
