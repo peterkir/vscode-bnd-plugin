@@ -2088,7 +2088,7 @@
   },
   "dependencies": {
     "@vscode/codicons": "^0.0.46-24",
-    "http-proxy-agent": "^9.1.0",
+    "http-proxy-agent": "^9.1.1",
     "https-proxy-agent": "^9.1.1",
     "vscode-languageclient": "^12.0.0"
   },
